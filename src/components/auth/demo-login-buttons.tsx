@@ -5,45 +5,42 @@ import type { UserRole } from "@/lib/types";
 type DemoAccount = {
   role: UserRole;
   label: string;
-  email?: string;
-  password?: string;
 };
 
 const demoAccounts: DemoAccount[] = [
   {
     role: "ADMIN",
     label: "Login as Admin",
-    email: process.env.NEXT_PUBLIC_DEMO_ADMIN_EMAIL,
-    password: process.env.NEXT_PUBLIC_DEMO_ADMIN_PASSWORD,
   },
   {
     role: "TECHNICIAN",
     label: "Login as Technician",
-    email: process.env.NEXT_PUBLIC_DEMO_TECHNICIAN_EMAIL,
-    password: process.env.NEXT_PUBLIC_DEMO_TECHNICIAN_PASSWORD,
   },
   {
     role: "CUSTOMER",
     label: "Login as Customer",
-    email: process.env.NEXT_PUBLIC_DEMO_CUSTOMER_EMAIL,
-    password: process.env.NEXT_PUBLIC_DEMO_CUSTOMER_PASSWORD,
   },
 ];
 
 export function DemoLoginButtons({
   disabled,
   onLogin,
+  pendingRole,
 }: {
   disabled?: boolean;
-  onLogin: (email: string, password: string) => void;
+  onLogin: (role: UserRole) => void;
+  pendingRole?: UserRole;
 }) {
   if (process.env.NEXT_PUBLIC_DEMO_MODE !== "true") {
-    return null;
+    return (
+      <p className="mt-5 text-center text-xs text-[#647980]">
+        Demo sign-in is not enabled for this deployment.
+      </p>
+    );
   }
 
-  const configured = demoAccounts.every(
-    (account) => account.email && account.password,
-  );
+  // Enable only after the backend has deployed an isolated demo endpoint.
+  const supported = process.env.NEXT_PUBLIC_DEMO_BACKEND_ENABLED === "true";
 
   return (
     <section
@@ -58,24 +55,18 @@ export function DemoLoginButtons({
           <button
             key={account.role}
             type="button"
-            disabled={
-              disabled || !configured || !account.email || !account.password
-            }
-            onClick={() => {
-              if (account.email && account.password) {
-                onLogin(account.email, account.password);
-              }
-            }}
+            disabled={disabled || !supported}
+            onClick={() => onLogin(account.role)}
             className="min-h-10 rounded-[9px] border border-[#d7e4df] px-2 text-[12px] font-semibold text-[#147f73] transition hover:bg-[#edf5f1] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {account.label}
+            {pendingRole === account.role ? "Signing in…" : account.label}
           </button>
         ))}
       </div>
-      {!configured && (
+      {!supported && (
         <p className="mt-3 text-center text-[11px] leading-5 text-[#8b5e16]">
-          Demo accounts are not configured. See the assessment demo setup
-          requirements.
+          Demo sign-in is unavailable until the assessment backend enables its
+          dedicated demo endpoint.
         </p>
       )}
     </section>

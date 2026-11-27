@@ -2,15 +2,18 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { useCallback, useRef } from "react";
 import { toast } from "sonner";
 import { useSession } from "@/components/auth/session-provider";
 import { getRoleHome, submitAuthRequest } from "@/lib/auth";
+import type { AuthRequest } from "@/lib/types";
 
 export function useAuthRequest() {
   const router = useRouter();
   const { establishSession } = useSession();
+  const inFlight = useRef(false);
 
-  return useMutation({
+  const mutation = useMutation({
     mutationFn: submitAuthRequest,
     onSuccess: async (session, request) => {
       const user = await establishSession(session);
@@ -28,4 +31,19 @@ export function useAuthRequest() {
     },
     onError: (error) => toast.error(error.message || "Authentication failed."),
   });
+
+  const submit = useCallback(
+    (request: AuthRequest) => {
+      if (inFlight.current) return;
+      inFlight.current = true;
+      mutation.mutate(request, {
+        onSettled: () => {
+          inFlight.current = false;
+        },
+      });
+    },
+    [mutation.mutate],
+  );
+
+  return { ...mutation, submit };
 }

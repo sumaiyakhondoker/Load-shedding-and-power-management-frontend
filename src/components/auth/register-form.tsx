@@ -33,7 +33,7 @@ export function RegisterForm() {
       <form
         className="mt-8"
         onSubmit={form.handleSubmit(({ name, email, password }) =>
-          authMutation.mutate({ method: "register", name, email, password }),
+          authMutation.submit({ method: "register", name, email, password }),
         )}
         noValidate
       >

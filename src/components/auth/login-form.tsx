@@ -23,8 +23,8 @@ export function LoginForm() {
   });
   const handleGoogleCredential = useCallback(
     (credential: string) =>
-      authMutation.mutate({ method: "google", idToken: credential }),
-    [authMutation.mutate],
+      authMutation.submit({ method: "google", idToken: credential }),
+    [authMutation.submit],
   );
 
   return (
@@ -36,7 +36,7 @@ export function LoginForm() {
       <form
         className="mt-[42px]"
         onSubmit={form.handleSubmit((values) =>
-          authMutation.mutate({ method: "login", ...values }),
+          authMutation.submit({ method: "login", ...values }),
         )}
         noValidate
       >
@@ -86,9 +86,12 @@ export function LoginForm() {
       />
       <DemoLoginButtons
         disabled={authMutation.isPending}
-        onLogin={(email, password) =>
-          authMutation.mutate({ method: "login", email, password })
+        pendingRole={
+          authMutation.variables?.method === "demo"
+            ? authMutation.variables.role
+            : undefined
         }
+        onLogin={(role) => authMutation.submit({ method: "demo", role })}
       />
       {authMutation.isPending &&
         authMutation.variables?.method === "google" && (

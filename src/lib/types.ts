@@ -48,7 +48,8 @@ export type ApiErrorResponse = {
 export type AuthRequest =
   | ({ method: "login" } & LoginFormValues)
   | ({ method: "register" } & Omit<RegisterFormValues, "confirmPassword">)
-  | { method: "google"; idToken: string };
+  | { method: "google"; idToken: string }
+  | { method: "demo"; role: UserRole };
 
 export type AuthMode = "login" | "register";
 

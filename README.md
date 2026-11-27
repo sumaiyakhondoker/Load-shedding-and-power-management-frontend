@@ -1,65 +1,40 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Gridline frontend
 
-## Getting Started
+Next.js 16 App Router frontend for customer, technician, and administrator workspaces.
 
-First, run the development server:
+## Local setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
+cp .env.example .env.local
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Set `NEXT_PUBLIC_API_URL` to the backend origin. Browser requests use `/api/v1/*` on the frontend origin; the Next.js rewrite forwards them to the backend. This lets the backend's `Secure`, `HttpOnly`, `SameSite=Lax` refresh cookie remain on the frontend origin with its `/api/v1/auth/refresh-token` path. The access token stays in memory. Do not put refresh tokens in browser storage.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+On Vercel, set `NEXT_PUBLIC_API_URL` for the frontend project and rebuild after changing it. The backend remains responsible for validating access tokens and authorizing every API request. The frontend's route guards are for navigation and presentation.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Google Sign-In
 
-## Learn More
+Create a Google OAuth **Web application** client. In Google Cloud Console, add these authorized JavaScript origins:
 
-To learn more about Next.js, take a look at the following resources:
+- `http://localhost:3000`
+- `https://load-shedding-frontend-assignment-7.vercel.app`
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Add any additional preview or custom-domain origins that will show the Google button. Set the same client ID in the frontend as `NEXT_PUBLIC_GOOGLE_CLIENT_ID` and in the backend as `GOOGLE_CLIENT_ID`. The Google Identity Services button returns an ID token, which the frontend sends to `POST /api/v1/auth/google`. The backend validates the token and returns the app session. This flow does not need a Google redirect URI. Configure the OAuth consent screen and test users in Google Cloud as required by that project's publishing status. Do not commit client credentials or `.env.local`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Assessment demo login
 
-## Deploy on Vercel
+The login page displays Admin, Technician, and Customer buttons when `NEXT_PUBLIC_DEMO_MODE=true`. The buttons remain disabled unless `NEXT_PUBLIC_DEMO_BACKEND_ENABLED=true` is also set. Enable both only for an isolated assessment backend that implements `POST /api/v1/auth/demo` with a `{ "role": "ADMIN" | "TECHNICIAN" | "CUSTOMER" }` body, returns the standard auth response, and issues the same HttpOnly refresh cookie as normal login. The backend must own the demo accounts and determine the authenticated role. The frontend never includes demo passwords.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The backend checked on November 28, 2026 does **not** expose `/api/v1/auth/demo`; its deployed endpoint returned 404. Leave the backend-enabled flag false until that endpoint is implemented and verified in an isolated assessment environment. Do not enable public demo access to production data.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Verification
 
-## Gridline API and session configuration
+```bash
+pnpm exec tsc --noEmit
+pnpm lint
+pnpm build
+```
 
-Set `NEXT_PUBLIC_API_URL` to the backend origin. The frontend keeps the access
-token in memory and uses the backend's HttpOnly refresh-token cookie; do not
-add a refresh token to browser storage or JavaScript.
-
-The login page's three demo buttons are shown only when
-`NEXT_PUBLIC_DEMO_MODE=true`. Configure these public build-time variables with
-dedicated, restricted assessment accounts:
-
-- `NEXT_PUBLIC_DEMO_ADMIN_EMAIL` and `NEXT_PUBLIC_DEMO_ADMIN_PASSWORD`
-- `NEXT_PUBLIC_DEMO_TECHNICIAN_EMAIL` and
-  `NEXT_PUBLIC_DEMO_TECHNICIAN_PASSWORD`
-- `NEXT_PUBLIC_DEMO_CUSTOMER_EMAIL` and
-  `NEXT_PUBLIC_DEMO_CUSTOMER_PASSWORD`
-
-These credentials are included in browser code. Never set them in a production
-deployment or use a real administrator account. The backend `main` branch only
-contains an environment-configured admin seeder; it does not provide dedicated
-demo technician and customer accounts. Create appropriately restricted demo
-accounts in an isolated assessment environment before enabling the buttons.
-
-The backend currently issues its refresh cookie with `SameSite=Lax` and allows
-credentials only from its configured `app_url` origin. Prefer same-site frontend
-and backend hosting. If production requires cross-site cookie requests, the
-backend must issue the refresh cookie with `SameSite=None; Secure` and keep
-credentialed CORS restricted to the exact frontend origin. Frontend fetch
-settings cannot override browser cookie policy.
+Live Google login requires a configured Google Web Client ID and a real test account. Live demo login requires the backend endpoint described above. Browser checks should include login, refresh, logout, role guards, Back/Forward navigation, and mobile layout on the deployed frontend.
