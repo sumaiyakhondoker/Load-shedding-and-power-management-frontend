@@ -21,7 +21,7 @@ type FormValues = z.infer<typeof schema>;
 export default function ProfileClient({
   workspace = "customer",
 }: {
-  workspace?: "customer" | "technician";
+  workspace?: "customer" | "technician" | "admin";
 }) {
   const queryClient = useQueryClient();
   const profileQuery = useQuery({
@@ -49,6 +49,8 @@ export default function ProfileClient({
       }),
     onSuccess: (user) => {
       queryClient.setQueryData(["profile", "me"], user);
+      void queryClient.invalidateQueries({ queryKey: ["schedules"] });
+      void queryClient.invalidateQueries({ queryKey: ["outage-reports"] });
       toast.success("Profile updated");
     },
     onError: (error) => toast.error(error.message),
@@ -65,12 +67,12 @@ export default function ProfileClient({
           subtitle="Manage your contact information and preferred area"
         />
         <main className="mx-auto max-w-[1200px] px-5 py-8 sm:px-10">
-          {workspace === "technician" && (
+          {workspace !== "customer" && (
             <Link
-              href="/technician"
+              href={workspace === "admin" ? "/admin" : "/technician"}
               className="mb-5 inline-block text-sm font-semibold text-[#147f73]"
             >
-              ← Work queue
+              ← {workspace === "admin" ? "Admin overview" : "Work queue"}
             </Link>
           )}
           <h1 className="text-2xl font-bold">Profile &amp; area</h1>

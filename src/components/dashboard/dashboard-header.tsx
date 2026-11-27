@@ -110,7 +110,13 @@ export function DashboardHeader({ title, subtitle }: DashboardHeaderProps) {
         {accountMenuOpen && (
           <div className="absolute top-full right-0 z-20 mt-2 w-48 rounded-[12px] border border-[#dde8e4] bg-white p-1.5 shadow-[0_12px_30px_rgba(17,43,50,0.12)]">
             <Link
-              href="/dashboard#profile"
+              href={
+                user?.role === "ADMIN"
+                  ? "/admin/profile"
+                  : user?.role === "TECHNICIAN"
+                    ? "/technician/profile"
+                    : "/dashboard/profile"
+              }
               onClick={() => setAccountMenuOpen(false)}
               className="block rounded-lg px-3 py-2 text-sm text-[#17303b] hover:bg-[#f4f7f5]"
             >

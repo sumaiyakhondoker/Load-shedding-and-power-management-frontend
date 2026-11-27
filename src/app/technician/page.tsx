@@ -36,10 +36,6 @@ export default function TechnicianPage() {
         <h2 className="text-[26px] leading-[31px] font-bold tracking-[-0.02em]">
           Assigned outage reports
         </h2>
-        <nav className="mt-3 flex gap-4 text-sm font-semibold text-[#147f73]">
-          <Link href="/technician/schedules">Area schedules</Link>
-          <Link href="/technician/profile">My profile</Link>
-        </nav>
         <p className="mt-[6px] text-[13px] leading-5 text-[#647980]">
           Reports returned for your technician account.
         </p>
