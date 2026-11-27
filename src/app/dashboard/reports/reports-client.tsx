@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,7 @@ function ReportsContent() {
   const status = statuses.find((value) => value === rawStatus);
   const search = (searchParams.get("search") ?? "").slice(0, 100);
   const [searchDraft, setSearchDraft] = useState(search);
+  useEffect(() => setSearchDraft(search), [search]);
   const reportsQuery = useQuery({
     queryKey: ["outage-reports", page, search, status],
     queryFn: ({ signal }) =>

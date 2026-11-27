@@ -36,7 +36,7 @@ export default function NewReportClient() {
     mutationFn: (values: FormValues) =>
       apiPost<OutageReport>("/api/v1/outage-reports", values),
     onSuccess: (report) => {
-      queryClient.invalidateQueries({ queryKey: ["outage-reports"] });
+      void queryClient.invalidateQueries();
       toast.success("Outage report submitted");
       router.push(`/dashboard/reports/${report.id}`);
     },

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useSession } from "@/components/auth/session-provider";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
-import { Button } from "@/components/ui/button";
 import { fetchArea, fetchOutageReports, fetchSchedules } from "@/lib/api-data";
 import type {
   MetricCardProps,
@@ -294,20 +293,12 @@ export default function DashboardPage() {
                   </article>
                 ))}
               </div>
-              <Button
-                type="button"
-                disabled
-                aria-describedby="reporting-unavailable"
-                className="mt-5 h-[42px] rounded-[10px] bg-[#147f73] px-5 text-[13px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-55"
+              <Link
+                href="/dashboard/reports/new"
+                className="mt-5 inline-flex h-[42px] items-center rounded-[10px] bg-[#147f73] px-5 text-[13px] font-semibold text-white hover:bg-[#106c62]"
               >
                 Report an outage
-              </Button>
-              <p
-                id="reporting-unavailable"
-                className="mt-2 text-[11px] leading-4 text-[#748589]"
-              >
-                Outage reporting is not available in this frontend yet.
-              </p>
+              </Link>
             </section>
           </div>
         </main>

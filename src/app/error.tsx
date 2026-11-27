@@ -4,10 +4,10 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
 export default function ErrorPage({
-  retry,
+  reset,
 }: {
   error: unknown;
-  retry: () => void;
+  reset: () => void;
 }) {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-[#f4f7f5] px-6 text-center text-[#17303b]">
@@ -16,7 +16,7 @@ export default function ErrorPage({
         We could not load this page. Please try again.
       </p>
       <div className="mt-7 flex gap-3">
-        <Button onClick={retry} className="bg-[#147f73] text-white">
+        <Button onClick={reset} className="bg-[#147f73] text-white">
           Try again
         </Button>
         <Link

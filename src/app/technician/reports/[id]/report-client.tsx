@@ -49,7 +49,7 @@ export default function TechnicianReportClient() {
     ) => apiPatch<OutageReport>(`/api/v1/outage-reports/${id}/status`, input),
     onSuccess: (updated) => {
       queryClient.setQueryData(["outage-report", id], updated);
-      queryClient.invalidateQueries({ queryKey: ["outage-reports"] });
+      void queryClient.invalidateQueries();
       toast.success(
         updated.status === "RESOLVED" ? "Report resolved" : "Work started",
       );
