@@ -1,65 +1,32 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { z } from "zod";
+import { toast } from "sonner";
+import { useSession } from "@/components/auth/session-provider";
 import type { DashboardHeaderProps } from "@/lib/types";
 
-const storedUserSchema = z.object({
-  name: z.string().optional(),
-  email: z.string().optional(),
-});
-
-function getProfileInitials() {
-  const storedUser = sessionStorage.getItem("gridlineUser");
-  if (!storedUser) {
-    return "?";
-  }
-
-  let userData: unknown;
-  try {
-    userData = JSON.parse(storedUser);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      console.error("Stored user profile is not valid JSON.", error);
-      return "?";
-    }
-    throw error;
-  }
-
-  const parsedUser = storedUserSchema.safeParse(userData);
-  if (!parsedUser.success) {
-    console.error("Stored user profile is invalid.", parsedUser.error);
-    return "?";
-  }
-
-  const nameParts = parsedUser.data.name?.trim().split(/\s+/).filter(Boolean);
+function getProfileInitials(name?: string, email?: string) {
+  const nameParts = name?.trim().split(/\s+/).filter(Boolean);
   const initials =
     nameParts && nameParts.length > 1
       ? `${nameParts[0][0]}${nameParts.at(-1)?.[0]}`
       : nameParts?.[0]?.slice(0, 2);
-  const emailPrefix = parsedUser.data.email
-    ?.split("@")[0]
-    ?.replace(/[^a-z0-9]/gi, "");
+  const emailPrefix = email?.split("@")[0]?.replace(/[^a-z0-9]/gi, "");
 
   return (initials || emailPrefix?.slice(0, 2) || "?").toUpperCase();
 }
 
 export function DashboardHeader({ title, subtitle }: DashboardHeaderProps) {
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const [profileInitials, setProfileInitials] = useState("?");
+  const { user, logout } = useSession();
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenu = useRef<HTMLDivElement>(null);
   const accountTrigger = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    setProfileInitials(getProfileInitials());
-  }, []);
+  const profileInitials = getProfileInitials(user?.name, user?.email);
 
   useEffect(() => {
     if (!accountMenuOpen) {
@@ -91,12 +58,17 @@ export function DashboardHeader({ title, subtitle }: DashboardHeaderProps) {
     };
   }, [accountMenuOpen]);
 
-  function handleLogout() {
-    sessionStorage.removeItem("gridlineAccessToken");
-    sessionStorage.removeItem("gridlineUser");
-    queryClient.clear();
+  async function handleLogout() {
     setAccountMenuOpen(false);
-    router.replace("/login");
+    try {
+      await logout();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not log out cleanly.",
+      );
+    } finally {
+      router.replace("/login");
+    }
   }
 
   return (

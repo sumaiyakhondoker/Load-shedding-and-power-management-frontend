@@ -9,6 +9,7 @@ import {
   AuthPanelHeading,
   AuthSubmitButton,
 } from "@/components/auth/auth-form-ui";
+import { DemoLoginButtons } from "@/components/auth/demo-login-buttons";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { useAuthRequest } from "@/components/auth/use-auth-request";
 import { loginSchema } from "@/lib/auth";
@@ -82,6 +83,12 @@ export function LoginForm() {
       <GoogleSignInButton
         onCredential={handleGoogleCredential}
         disabled={authMutation.isPending}
+      />
+      <DemoLoginButtons
+        disabled={authMutation.isPending}
+        onLogin={(email, password) =>
+          authMutation.mutate({ method: "login", email, password })
+        }
       />
       {authMutation.isPending &&
         authMutation.variables?.method === "google" && (

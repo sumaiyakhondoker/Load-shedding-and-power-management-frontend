@@ -11,11 +11,16 @@ export type RegisterFormValues = LoginFormValues & {
   confirmPassword: string;
 };
 
+export type UserRole = "ADMIN" | "TECHNICIAN" | "CUSTOMER";
+
 export type AuthUser = {
   id: string;
   name: string;
   email: string;
-  role: string;
+  role: UserRole;
+  phone?: string | null;
+  areaId?: string | null;
+  createdAt?: string;
 };
 
 export type AuthSession = {
@@ -23,10 +28,21 @@ export type AuthSession = {
   user: AuthUser;
 };
 
-export type AuthResponse = {
-  success: boolean;
-  message?: string;
-  data?: AuthSession;
+export type ApiResponse<T> = {
+  success: true;
+  message: string;
+  data: T;
+};
+
+export type ApiFieldError = {
+  field: string;
+  message: string;
+};
+
+export type ApiErrorResponse = {
+  success: false;
+  message: string;
+  errors: ApiFieldError[];
 };
 
 export type AuthRequest =
@@ -120,27 +136,90 @@ export type MetricCardProps = {
   note: string;
 };
 
-export type ScheduleStatus = "Published" | "Draft" | "In progress";
+export type ScheduleStatus =
+  | "DRAFT"
+  | "PUBLISHED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "CANCELLED";
 
-export type ScheduleFilterStatus = "all" | Exclude<ScheduleStatus, "Draft">;
-
-export type ScheduleDateRange = "7" | "30" | "all";
-
-export type ScheduleItem = {
+export type Schedule = {
   id: string;
-  area: string;
-  feeder: string;
+  areaId: string;
+  createdById: string;
   title: string;
-  date: string;
-  dateLabel: string;
-  timeLabel: string;
+  reason: string | null;
+  startsAt: string;
+  endsAt: string;
   status: ScheduleStatus;
+  createdAt: string;
+  updatedAt: string;
 };
 
-export type ScheduleRowProps = {
+export type Area = {
+  id: string;
+  feederId: string;
+  name: string;
+  address: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type PaginationMeta = {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+};
+
+export type ScheduleListData = {
+  schedules: Schedule[];
+  meta: PaginationMeta;
+};
+
+export type AreaListData = {
+  areas: Area[];
+  meta: PaginationMeta;
+};
+
+export type OutageStatus =
+  | "REPORTED"
+  | "ASSIGNED"
+  | "IN_PROGRESS"
+  | "RESOLVED"
+  | "REJECTED";
+
+export type OutagePriority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+
+export type OutageReport = {
+  id: string;
+  areaId: string;
+  reportedById: string;
+  assignedTechnicianId: string | null;
   title: string;
-  detail: string;
-  status: ScheduleStatus;
+  description: string;
+  status: OutageStatus;
+  priority: OutagePriority;
+  reportedAt: string;
+  assignedAt: string | null;
+  resolvedAt: string | null;
+  resolutionNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type OutageReportListData = {
+  reports: OutageReport[];
+  meta: PaginationMeta;
+};
+
+export type AdminDashboardStats = {
+  totalUsers: number;
+  totalZones: number;
+  totalSchedules: number;
+  totalReports: number;
+  openReports: number;
+  resolvedReports: number;
 };
 
 export type ProvidersProps = {

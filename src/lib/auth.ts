@@ -1,10 +1,12 @@
 import { z } from "zod";
+import { apiPost } from "@/lib/api-client";
 import type {
   AuthRequest,
-  AuthResponse,
   AuthSession,
+  AuthUser,
   LoginFormValues,
   RegisterFormValues,
+  UserRole,
 } from "@/lib/types";
 
 export const loginSchema: z.ZodType<LoginFormValues, LoginFormValues> =
@@ -33,52 +35,49 @@ export const registerSchema: z.ZodType<RegisterFormValues, RegisterFormValues> =
       path: ["confirmPassword"],
     });
 
-const authDataSchema: z.ZodType<AuthSession, AuthSession> = z.object({
-  accessToken: z.string().min(1),
-  user: z.object({
-    id: z.string(),
-    name: z.string(),
-    email: z.string().email(),
-    role: z.string(),
-  }),
+const userRoleSchema: z.ZodType<UserRole, UserRole> = z.enum([
+  "ADMIN",
+  "TECHNICIAN",
+  "CUSTOMER",
+]);
+
+const authUserSchema: z.ZodType<AuthUser, AuthUser> = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  email: z.string().email(),
+  role: userRoleSchema,
+  phone: z.string().nullable().optional(),
+  areaId: z.string().nullable().optional(),
+  createdAt: z.string().optional(),
 });
 
-const authResponseSchema: z.ZodType<AuthResponse, AuthResponse> = z.object({
-  success: z.boolean(),
-  message: z.string().optional(),
-  data: authDataSchema.optional(),
+const authDataSchema: z.ZodType<AuthSession, AuthSession> = z.object({
+  accessToken: z.string().min(1),
+  user: authUserSchema,
 });
+
+export function parseAuthUser(value: unknown): AuthUser {
+  return authUserSchema.parse(value);
+}
 
 export async function submitAuthRequest(
   input: AuthRequest,
 ): Promise<AuthSession> {
   const { method, ...credentials } = input;
-  const response = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"}/api/v1/auth/${method}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify(credentials),
-    },
-  );
-  const payload: unknown = await response.json();
-  const result = authResponseSchema.safeParse(payload);
+  const data = await apiPost<unknown>(`/api/v1/auth/${method}`, credentials, {
+    authenticated: false,
+    retryOnUnauthorized: false,
+  });
+  return authDataSchema.parse(data);
+}
 
-  if (!response.ok) {
-    throw new Error(
-      (result.success && result.data.message) ||
-        `Authentication failed (${response.status}).`,
-    );
+export function getRoleHome(role: UserRole) {
+  switch (role) {
+    case "ADMIN":
+      return "/admin";
+    case "TECHNICIAN":
+      return "/technician";
+    case "CUSTOMER":
+      return "/dashboard";
   }
-
-  if (!result.success) {
-    throw new Error("The authentication server returned an invalid response.");
-  }
-
-  if (!result.data.success || !result.data.data) {
-    throw new Error(result.data.message || "Authentication failed.");
-  }
-
-  return result.data.data;
 }

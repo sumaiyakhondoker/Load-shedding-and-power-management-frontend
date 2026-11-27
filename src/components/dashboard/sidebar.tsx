@@ -12,10 +12,10 @@ const navigation = [
     label: "Outage schedules",
     href: "/dashboard/schedules",
   },
-  { id: "report", label: "Report an outage", href: "/dashboard#report-outage" },
+  { id: "report", label: "Report an outage", disabled: true },
   { id: "reports", label: "My reports", disabled: true },
-  { id: "payments", label: "Payments", href: "/dashboard#payments" },
-  { id: "profile", label: "Profile", href: "/dashboard#profile" },
+  { id: "payments", label: "Payments", disabled: true },
+  { id: "profile", label: "Profile", disabled: true },
 ];
 
 export function DashboardSidebar({
