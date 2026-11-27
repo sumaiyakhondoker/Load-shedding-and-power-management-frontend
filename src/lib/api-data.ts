@@ -59,13 +59,15 @@ export function fetchSchedules(
 }
 
 export function fetchOutageReports(
-  filters: { page: number; limit: number },
+  filters: { page: number; limit: number; search?: string; status?: string },
   signal?: AbortSignal,
 ) {
   const params = new URLSearchParams({
     page: String(filters.page),
     limit: String(filters.limit),
   });
+  if (filters.search) params.set("search", filters.search);
+  if (filters.status) params.set("status", filters.status);
   return apiGet<OutageReportListData>(
     `/api/v1/outage-reports?${params.toString()}`,
     { signal },

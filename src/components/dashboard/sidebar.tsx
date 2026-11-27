@@ -13,7 +13,7 @@ const navigation = [
     href: "/dashboard/schedules",
   },
   { id: "report", label: "Report an outage", disabled: true },
-  { id: "reports", label: "My reports", disabled: true },
+  { id: "reports", label: "My reports", href: "/dashboard/reports" },
   { id: "payments", label: "Payments", disabled: true },
   { id: "profile", label: "Profile", disabled: true },
 ];

@@ -124,7 +124,7 @@ export type DashboardHeaderProps = {
   subtitle: string;
 };
 
-export type DashboardSection = "overview" | "schedules";
+export type DashboardSection = "overview" | "schedules" | "reports";
 
 export type DashboardSidebarProps = {
   activeItem?: DashboardSection;
