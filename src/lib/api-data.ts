@@ -1,8 +1,9 @@
-import { apiGet } from "@/lib/api-client";
+import { apiGet, apiPatch } from "@/lib/api-client";
 import type {
   AdminDashboardStats,
   Area,
   AreaListData,
+  AuthUser,
   OutageReport,
   OutageReportListData,
   ScheduleListData,
@@ -77,6 +78,18 @@ export function fetchOutageReports(
 
 export function fetchOutageReport(id: string, signal?: AbortSignal) {
   return apiGet<OutageReport>(`/api/v1/outage-reports/${id}`, { signal });
+}
+
+export function fetchMyProfile(signal?: AbortSignal) {
+  return apiGet<AuthUser>("/api/v1/users/me", { signal });
+}
+
+export function updateMyProfile(input: {
+  name: string;
+  phone: string | null;
+  areaId: string | null;
+}) {
+  return apiPatch<AuthUser>("/api/v1/users/me", input);
 }
 
 export function fetchAdminDashboardStats(signal?: AbortSignal) {
