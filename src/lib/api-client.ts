@@ -1,9 +1,5 @@
 import type { ApiFieldError, ApiResponse } from "@/lib/types";
 
-const apiUrl = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
-).replace(/\/+$/, "");
-
 let accessToken: string | null = null;
 let accessTokenRevision = 0;
 let refreshPromise: Promise<string> | null = null;
@@ -89,7 +85,7 @@ function getResponseData<T>(payload: unknown, status: number): T {
 
 async function refreshAccessTokenRequest(): Promise<string> {
   const revision = accessTokenRevision;
-  const response = await fetch(`${apiUrl}/api/v1/auth/refresh-token`, {
+  const response = await fetch("/api/v1/auth/refresh-token", {
     method: "POST",
     credentials: "include",
   });
@@ -172,7 +168,7 @@ export async function apiRequest<T>(
       headers.set("Authorization", `Bearer ${token}`);
     }
 
-    return fetch(`${apiUrl}${path}`, {
+    return fetch(path, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
