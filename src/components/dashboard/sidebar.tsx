@@ -1,21 +1,57 @@
 "use client";
 
+import {
+  CalendarDays,
+  CircleAlert,
+  ClipboardList,
+  CreditCard,
+  LayoutDashboard,
+  Menu,
+  UserRound,
+  X,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import type { DashboardSidebarProps } from "@/lib/types";
 
 const navigation = [
-  { id: "overview", label: "Overview", href: "/dashboard#overview" },
+  {
+    id: "overview",
+    label: "Overview",
+    href: "/dashboard#overview",
+    icon: LayoutDashboard,
+  },
   {
     id: "schedules",
     label: "Outage schedules",
     href: "/dashboard/schedules",
+    icon: CalendarDays,
   },
-  { id: "report", label: "Report an outage", href: "/dashboard/reports/new" },
-  { id: "reports", label: "My reports", href: "/dashboard/reports" },
-  { id: "payments", label: "Payments", href: "/dashboard/payments" },
-  { id: "profile", label: "Profile", href: "/dashboard/profile" },
+  {
+    id: "report",
+    label: "Report an outage",
+    href: "/dashboard/reports/new",
+    icon: CircleAlert,
+  },
+  {
+    id: "reports",
+    label: "My reports",
+    href: "/dashboard/reports",
+    icon: ClipboardList,
+  },
+  {
+    id: "payments",
+    label: "Payments",
+    href: "/dashboard/payments",
+    icon: CreditCard,
+  },
+  {
+    id: "profile",
+    label: "Profile",
+    href: "/dashboard/profile",
+    icon: UserRound,
+  },
 ];
 
 export function DashboardSidebar({
@@ -44,9 +80,13 @@ export function DashboardSidebar({
           aria-controls="dashboard-navigation"
           aria-label={menuOpen ? "Close navigation" : "Open navigation"}
           onClick={() => setMenuOpen((open) => !open)}
-          className="rounded-md px-2 py-1 text-sm font-semibold text-[#c5d6d5] lg:hidden"
+          className="rounded-md p-2 text-[#c5d6d5] transition-colors hover:bg-[#1e4650] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#98bcbb] lg:hidden"
         >
-          {menuOpen ? "Close" : "Menu"}
+          {menuOpen ? (
+            <X aria-hidden="true" className="size-5" />
+          ) : (
+            <Menu aria-hidden="true" className="size-5" />
+          )}
         </button>
       </div>
 
@@ -79,15 +119,9 @@ export function DashboardSidebar({
                       onClick={() => setMenuOpen(false)}
                       className={className}
                     >
-                      <Image
-                        src={
-                          isActive
-                            ? "/figma/sidebar-active-dot.svg"
-                            : "/figma/sidebar-dot.svg"
-                        }
-                        alt=""
-                        width={8}
-                        height={8}
+                      <item.icon
+                        aria-hidden="true"
+                        className={`size-[18px] shrink-0 ${isActive ? "text-white" : "text-[#98bcbb]"}`}
                       />
                       <span>{item.label}</span>
                     </Link>
@@ -96,11 +130,9 @@ export function DashboardSidebar({
                       aria-disabled="true"
                       className={`${className} cursor-not-allowed`}
                     >
-                      <Image
-                        src="/figma/sidebar-dot.svg"
-                        alt=""
-                        width={8}
-                        height={8}
+                      <item.icon
+                        aria-hidden="true"
+                        className="size-[18px] shrink-0 text-[#98bcbb]"
                       />
                       <span>{item.label}</span>
                     </span>
