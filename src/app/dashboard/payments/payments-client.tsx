@@ -1,13 +1,12 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { toast } from "sonner";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { Button } from "@/components/ui/button";
-import { ApiError, apiGet, apiPost } from "@/lib/api-client";
+import { apiGet } from "@/lib/api-client";
 import type { PaginationMeta, Payment } from "@/lib/types";
 
 const statuses = ["PENDING", "PAID", "FAILED", "CANCELLED"] as const;
@@ -45,57 +44,23 @@ function PaymentsContent() {
     }
     router.push(`${pathname}?${next}`);
   }
-  const checkout = useMutation({
-    mutationFn: async () => {
-      const key =
-        sessionStorage.getItem("gridlinePendingPaymentKey") ??
-        crypto.randomUUID();
-      sessionStorage.setItem("gridlinePendingPaymentKey", key);
-      return apiPost<{
-        paymentId: string;
-        checkoutUrl: string;
-        sessionId: string;
-      }>(
-        "/api/v1/payments/initiate",
-        {},
-        { headers: { "Idempotency-Key": key } },
-      );
-    },
-    onSuccess: ({ paymentId, checkoutUrl }) => {
-      sessionStorage.setItem("gridlinePendingPaymentId", paymentId);
-      window.location.assign(checkoutUrl);
-    },
-    onError: (error) => {
-      if (error instanceof ApiError && error.status === 409) {
-        sessionStorage.removeItem("gridlinePendingPaymentKey");
-      }
-      toast.error(error.message);
-    },
-  });
-
   return (
     <div className="min-h-screen bg-[#f4f7f5] text-[#17303b] lg:flex">
       <DashboardSidebar activeItem="payments" />
       <div className="min-w-0 flex-1">
         <DashboardHeader
           title="Payments & history"
-          subtitle="Your Stripe test mode transactions"
+          subtitle="Recorded transaction history"
         />
         <main className="mx-auto max-w-[1200px] px-5 py-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold">My transactions</h1>
+              <h1 className="text-2xl font-bold">Payment history</h1>
               <p className="mt-2 text-sm text-[#647980]">
-                Voluntary support contributions and their verified status.
+                Recorded transactions and their verified status. New electricity
+                payments will start from an issued bill.
               </p>
             </div>
-            <Button
-              disabled={checkout.isPending}
-              onClick={() => checkout.mutate()}
-              className="bg-[#147f73] text-white hover:bg-[#106c62]"
-            >
-              {checkout.isPending ? "Opening checkout…" : "Make payment"}
-            </Button>
           </div>
           <div className="mt-6">
             <label htmlFor="payment-status" className="sr-only">
