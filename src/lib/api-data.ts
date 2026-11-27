@@ -3,6 +3,7 @@ import type {
   AdminDashboardStats,
   Area,
   AreaListData,
+  OutageReport,
   OutageReportListData,
   ScheduleListData,
   ScheduleStatus,
@@ -72,6 +73,10 @@ export function fetchOutageReports(
     `/api/v1/outage-reports?${params.toString()}`,
     { signal },
   );
+}
+
+export function fetchOutageReport(id: string, signal?: AbortSignal) {
+  return apiGet<OutageReport>(`/api/v1/outage-reports/${id}`, { signal });
 }
 
 export function fetchAdminDashboardStats(signal?: AbortSignal) {
