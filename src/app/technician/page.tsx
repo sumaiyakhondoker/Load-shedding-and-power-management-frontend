@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { fetchAllAreas, fetchOutageReports } from "@/lib/api-data";
 
@@ -125,6 +126,12 @@ export default function TechnicianPage() {
                   <span className="w-fit shrink-0 rounded-full bg-[#edf4f1] px-3 py-1 text-[11px] font-semibold text-[#26705c]">
                     {formatStatus(report.status)}
                   </span>
+                  <Link
+                    href={`/technician/reports/${report.id}`}
+                    className="text-sm font-semibold text-[#147f73] hover:underline"
+                  >
+                    Open report →
+                  </Link>
                 </li>
               ))}
             </ul>
