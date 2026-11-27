@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -17,7 +18,11 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
-export default function ProfileClient() {
+export default function ProfileClient({
+  workspace = "customer",
+}: {
+  workspace?: "customer" | "technician";
+}) {
   const queryClient = useQueryClient();
   const profileQuery = useQuery({
     queryKey: ["profile", "me"],
@@ -53,13 +58,21 @@ export default function ProfileClient() {
 
   return (
     <div className="min-h-screen bg-[#f4f7f5] text-[#17303b] lg:flex">
-      <DashboardSidebar activeItem="profile" />
+      {workspace === "customer" && <DashboardSidebar activeItem="profile" />}
       <div className="min-w-0 flex-1">
         <DashboardHeader
           title="My profile"
           subtitle="Manage your contact information and preferred area"
         />
         <main className="mx-auto max-w-[1200px] px-5 py-8 sm:px-10">
+          {workspace === "technician" && (
+            <Link
+              href="/technician"
+              className="mb-5 inline-block text-sm font-semibold text-[#147f73]"
+            >
+              ← Work queue
+            </Link>
+          )}
           <h1 className="text-2xl font-bold">Profile &amp; area</h1>
           {profileQuery.isPending && (
             <output
