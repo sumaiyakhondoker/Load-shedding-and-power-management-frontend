@@ -68,7 +68,7 @@ export default function ScheduleWizard() {
         endsAt: new Date(input.endsAt).toISOString(),
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["schedules"] });
+      void queryClient.invalidateQueries();
       toast.success("Draft schedule created");
       router.push("/admin/schedules");
     },

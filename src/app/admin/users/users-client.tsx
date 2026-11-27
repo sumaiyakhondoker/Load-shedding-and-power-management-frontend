@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useSession } from "@/components/auth/session-provider";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
@@ -24,6 +24,7 @@ function UsersContent() {
       : 1;
   const search = (params.get("search") ?? "").slice(0, 100);
   const [searchDraft, setSearchDraft] = useState(search);
+  useEffect(() => setSearchDraft(search), [search]);
   const role = roles.find((value) => value === params.get("role"));
   const [editing, setEditing] = useState<AuthUser | null>(null);
   const [nextRole, setNextRole] = useState<UserRole>("CUSTOMER");
@@ -56,7 +57,7 @@ function UsersContent() {
     onSuccess: () => {
       toast.success("User role updated");
       setEditing(null);
-      queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+      void queryClient.invalidateQueries();
     },
     onError: (error) => toast.error(error.message),
   });
@@ -138,32 +139,55 @@ function UsersContent() {
               No users match these filters.
             </p>
           )}
-          {usersQuery.data?.users.map((user) => (
-            <article
-              key={user.id}
-              className="flex flex-wrap items-center justify-between gap-3 border-b border-[#dde8e4] py-4 last:border-0"
-            >
-              <div>
-                <h2 className="font-semibold">
-                  {user.name}
-                  {user.id === currentUser?.id ? " (you)" : ""}
-                </h2>
-                <p className="mt-1 text-sm text-[#647980]">
-                  {user.email} · {user.role}
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                disabled={user.id === currentUser?.id}
-                onClick={() => {
-                  setEditing(user);
-                  setNextRole(user.role);
-                }}
-              >
-                Change role
-              </Button>
-            </article>
-          ))}
+          {usersQuery.data && usersQuery.data.users.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[620px] text-left text-sm">
+                <thead className="border-b border-[#dde8e4] text-xs uppercase tracking-wide text-[#647980]">
+                  <tr>
+                    <th className="py-3 pr-4">Name</th>
+                    <th className="py-3 pr-4">Email</th>
+                    <th className="py-3 pr-4">Role</th>
+                    <th className="py-3 pr-4">Joined</th>
+                    <th className="py-3">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {usersQuery.data.users.map((user) => (
+                    <tr
+                      key={user.id}
+                      className="border-b border-[#edf3f0] last:border-0"
+                    >
+                      <td className="py-4 pr-4 font-semibold">
+                        {user.name}
+                        {user.id === currentUser?.id ? " (you)" : ""}
+                      </td>
+                      <td className="py-4 pr-4 text-[#647980]">{user.email}</td>
+                      <td className="py-4 pr-4">{user.role}</td>
+                      <td className="py-4 pr-4">
+                        {user.createdAt
+                          ? new Intl.DateTimeFormat("en-BD", {
+                              dateStyle: "medium",
+                            }).format(new Date(user.createdAt))
+                          : "—"}
+                      </td>
+                      <td className="py-4">
+                        <Button
+                          variant="outline"
+                          disabled={user.id === currentUser?.id}
+                          onClick={() => {
+                            setEditing(user);
+                            setNextRole(user.role);
+                          }}
+                        >
+                          Change role
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
         {usersQuery.data && (
           <nav
@@ -197,6 +221,10 @@ function UsersContent() {
               <h2 className="text-xl font-bold">Change role</h2>
               <p className="mt-2 text-sm text-[#647980]">
                 {editing.name} · {editing.email}
+              </p>
+              <p className="mt-2 text-sm text-[#647980]">
+                Confirm the new role before saving. This changes the user’s
+                access to Gridline workspaces.
               </p>
               <label
                 htmlFor="new-role"

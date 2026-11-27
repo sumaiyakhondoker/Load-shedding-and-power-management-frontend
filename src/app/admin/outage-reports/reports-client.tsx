@@ -2,14 +2,19 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { Button } from "@/components/ui/button";
 import { apiGet, apiPatch } from "@/lib/api-client";
-import { fetchAllAreas, fetchOutageReports } from "@/lib/api-data";
+import {
+  fetchAllAreas,
+  fetchOutageReport,
+  fetchOutageReports,
+} from "@/lib/api-data";
 import type {
   AuthUser,
+  OutagePriority,
   OutageReport,
   OutageStatus,
   PaginationMeta,
@@ -22,6 +27,7 @@ const statuses: OutageStatus[] = [
   "RESOLVED",
   "REJECTED",
 ];
+const priorities: OutagePriority[] = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
 const dateFormat = new Intl.DateTimeFormat("en-BD", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -53,15 +59,35 @@ function ReportsContent() {
       : 1;
   const search = (params.get("search") ?? "").slice(0, 100);
   const [searchDraft, setSearchDraft] = useState(search);
+  useEffect(() => setSearchDraft(search), [search]);
   const status = statuses.find((value) => value === params.get("status"));
+  const priority = priorities.find((value) => value === params.get("priority"));
+  const areaId = params.get("areaId") ?? "";
   const [assigning, setAssigning] = useState<OutageReport | null>(null);
+  const [rejecting, setRejecting] = useState<OutageReport | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [technicianId, setTechnicianId] = useState("");
   const queryClient = useQueryClient();
   const reportsQuery = useQuery({
-    queryKey: ["outage-reports", "admin", page, search, status],
+    queryKey: [
+      "outage-reports",
+      "admin",
+      page,
+      search,
+      status,
+      areaId,
+      priority,
+    ],
     queryFn: ({ signal }) =>
       fetchOutageReports(
-        { page, limit: 10, search: search || undefined, status },
+        {
+          page,
+          limit: 10,
+          search: search || undefined,
+          status,
+          areaId: areaId || undefined,
+          priority,
+        },
         signal,
       ),
   });
@@ -72,6 +98,11 @@ function ReportsContent() {
   const techniciansQuery = useQuery({
     queryKey: ["admin", "technicians"],
     queryFn: fetchTechnicians,
+  });
+  const detailQuery = useQuery({
+    queryKey: ["outage-reports", "detail", selectedId],
+    queryFn: ({ signal }) => fetchOutageReport(selectedId ?? "", signal),
+    enabled: Boolean(selectedId),
   });
   function navigate(changes: Record<string, string | null>) {
     const next = new URLSearchParams(params.toString());
@@ -90,7 +121,7 @@ function ReportsContent() {
       toast.success("Technician assigned");
       setAssigning(null);
       setTechnicianId("");
-      queryClient.invalidateQueries({ queryKey: ["outage-reports"] });
+      void queryClient.invalidateQueries();
     },
     onError: (error) => toast.error(error.message),
   });
@@ -101,7 +132,8 @@ function ReportsContent() {
       }),
     onSuccess: () => {
       toast.success("Report rejected");
-      queryClient.invalidateQueries({ queryKey: ["outage-reports"] });
+      setRejecting(null);
+      void queryClient.invalidateQueries();
     },
     onError: (error) => toast.error(error.message),
   });
@@ -149,6 +181,36 @@ function ReportsContent() {
             {statuses.map((value) => (
               <option key={value} value={value}>
                 {value.replaceAll("_", " ")}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter report priority"
+            value={priority ?? ""}
+            onChange={(event) =>
+              navigate({ priority: event.target.value, page: null })
+            }
+            className="h-11 rounded-xl border border-[#dde8e4] bg-white px-4"
+          >
+            <option value="">All priorities</option>
+            {priorities.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter report area"
+            value={areaId}
+            onChange={(event) =>
+              navigate({ areaId: event.target.value, page: null })
+            }
+            className="h-11 rounded-xl border border-[#dde8e4] bg-white px-4"
+          >
+            <option value="">All areas</option>
+            {areasQuery.data?.map((area) => (
+              <option key={area.id} value={area.id}>
+                {area.name}
               </option>
             ))}
           </select>
@@ -208,8 +270,19 @@ function ReportsContent() {
                     ? ` · Resolved ${dateFormat.format(new Date(report.resolvedAt))}`
                     : ""}
                 </p>
+                {report.resolutionNote && (
+                  <p className="mt-2 max-w-xl text-sm text-[#647980]">
+                    Resolution: {report.resolutionNote}
+                  </p>
+                )}
               </div>
               <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => setSelectedId(report.id)}
+                >
+                  Details
+                </Button>
                 {["REPORTED", "ASSIGNED"].includes(report.status) && (
                   <Button
                     variant="outline"
@@ -225,7 +298,7 @@ function ReportsContent() {
                   <Button
                     variant="destructive"
                     disabled={reject.isPending}
-                    onClick={() => reject.mutate(report.id)}
+                    onClick={() => setRejecting(report)}
                   >
                     Reject
                   </Button>
@@ -310,6 +383,140 @@ function ReportsContent() {
                 </Button>
               </div>
             </div>
+          </div>
+        )}
+        {rejecting && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <section
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="reject-report-title"
+              className="w-full max-w-md rounded-2xl bg-white p-6"
+            >
+              <h2 id="reject-report-title" className="text-xl font-bold">
+                Reject this report?
+              </h2>
+              <p className="mt-2 text-sm text-[#647980]">
+                {rejecting.title} will be marked as rejected. This action is
+                only available while the report is reported.
+              </p>
+              <div className="mt-6 flex gap-2">
+                <Button
+                  variant="destructive"
+                  disabled={reject.isPending}
+                  onClick={() => reject.mutate(rejecting.id)}
+                >
+                  Confirm rejection
+                </Button>
+                <Button variant="outline" onClick={() => setRejecting(null)}>
+                  Cancel
+                </Button>
+              </div>
+            </section>
+          </div>
+        )}
+        {selectedId && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="report-detail-title"
+              className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <h2 id="report-detail-title" className="text-xl font-bold">
+                  Outage report details
+                </h2>
+                <Button variant="outline" onClick={() => setSelectedId(null)}>
+                  Close
+                </Button>
+              </div>
+              {detailQuery.isPending && (
+                <output className="mt-5 block">Loading report…</output>
+              )}
+              {detailQuery.isError && (
+                <p role="alert" className="mt-5 text-sm text-[#8d302a]">
+                  Could not load report. {detailQuery.error.message}{" "}
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => void detailQuery.refetch()}
+                  >
+                    Retry
+                  </button>
+                </p>
+              )}
+              {detailQuery.data && (
+                <div className="mt-5 space-y-4 text-sm">
+                  <div>
+                    <h3 className="font-semibold">{detailQuery.data.title}</h3>
+                    <p className="mt-2 whitespace-pre-wrap text-[#647980]">
+                      {detailQuery.data.description}
+                    </p>
+                  </div>
+                  <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-x-3 gap-y-3">
+                    {(
+                      [
+                        ["Report ID", detailQuery.data.id],
+                        [
+                          "Area",
+                          areasQuery.data?.find(
+                            (area) => area.id === detailQuery.data.areaId,
+                          )?.name ?? detailQuery.data.areaId,
+                        ],
+                        [
+                          "Status",
+                          detailQuery.data.status.replaceAll("_", " "),
+                        ],
+                        ["Priority", detailQuery.data.priority],
+                        ["Reported by", detailQuery.data.reportedById],
+                        [
+                          "Technician",
+                          detailQuery.data.assignedTechnicianId
+                            ? (techniciansQuery.data?.find(
+                                (user) =>
+                                  user.id ===
+                                  detailQuery.data.assignedTechnicianId,
+                              )?.name ?? detailQuery.data.assignedTechnicianId)
+                            : "Unassigned",
+                        ],
+                        [
+                          "Reported at",
+                          dateFormat.format(
+                            new Date(detailQuery.data.reportedAt),
+                          ),
+                        ],
+                        [
+                          "Assigned at",
+                          detailQuery.data.assignedAt
+                            ? dateFormat.format(
+                                new Date(detailQuery.data.assignedAt),
+                              )
+                            : "—",
+                        ],
+                        [
+                          "Resolved at",
+                          detailQuery.data.resolvedAt
+                            ? dateFormat.format(
+                                new Date(detailQuery.data.resolvedAt),
+                              )
+                            : "—",
+                        ],
+                        [
+                          "Resolution note",
+                          detailQuery.data.resolutionNote ?? "—",
+                        ],
+                      ] as const
+                    ).map(([label, value]) => (
+                      <div key={label} className="contents">
+                        <dt className="font-medium text-[#647980]">{label}</dt>
+                        <dd className="break-words">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              )}
+            </section>
           </div>
         )}
       </main>

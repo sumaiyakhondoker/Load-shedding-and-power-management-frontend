@@ -3,13 +3,19 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { Button } from "@/components/ui/button";
-import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api-client";
+import {
+  ApiError,
+  apiDelete,
+  apiGet,
+  apiPatch,
+  apiPost,
+} from "@/lib/api-client";
 import type { PaginationMeta } from "@/lib/types";
 
 const resources = ["zones", "substations", "feeders", "areas"] as const;
@@ -131,6 +137,7 @@ function InfrastructureContent() {
   const search = params.get("search") ?? "";
   const parentId = params.get("parentId") ?? "";
   const [searchDraft, setSearchDraft] = useState(search);
+  useEffect(() => setSearchDraft(search), [search]);
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [deleting, setDeleting] = useState<Row | null>(null);
   const queryClient = useQueryClient();
@@ -186,6 +193,8 @@ function InfrastructureContent() {
           config.extra === "code"
             ? values.code.trim()
             : values[config.extra].trim() || null;
+      if (resource === "substations")
+        body.address = values.address.trim() || null;
       const path = `/api/v1/${config.endpoint}`;
       return editing && editing !== "new"
         ? apiPatch<Row>(`${path}/${editing.id}`, body)
@@ -196,7 +205,7 @@ function InfrastructureContent() {
         editing === "new" ? "Resource created" : "Resource updated",
       );
       setEditing(null);
-      queryClient.invalidateQueries({ queryKey: ["infrastructure"] });
+      void queryClient.invalidateQueries();
     },
     onError: (error) => toast.error(error.message),
   });
@@ -205,9 +214,14 @@ function InfrastructureContent() {
     onSuccess: () => {
       toast.success("Resource deleted");
       setDeleting(null);
-      queryClient.invalidateQueries({ queryKey: ["infrastructure"] });
+      void queryClient.invalidateQueries();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) =>
+      toast.error(
+        error instanceof ApiError && error.status === 409
+          ? `Cannot delete this resource while dependent records exist: ${error.message}`
+          : error.message,
+      ),
   });
 
   return (
@@ -255,6 +269,7 @@ function InfrastructureContent() {
           >
             <input
               type="search"
+              maxLength={100}
               aria-label="Search resources"
               value={searchDraft}
               onChange={(event) => setSearchDraft(event.target.value)}
@@ -320,7 +335,12 @@ function InfrastructureContent() {
               <div>
                 <h2 className="font-semibold">{row.name}</h2>
                 <p className="text-xs text-[#647980]">
-                  {row.code || row.description || row.address || ""}
+                  {config.parent
+                    ? `${config.parent.label}: ${optionsQuery.data?.find((parent) => parent.id === row[config.parent?.field ?? "zoneId"])?.name ?? row[config.parent.field] ?? "Unknown"} · `
+                    : ""}
+                  {[row.code, row.description, row.address]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
               </div>
               <div className="flex gap-2">
@@ -408,6 +428,15 @@ function InfrastructureContent() {
                   {config.extra[0].toUpperCase() + config.extra.slice(1)}
                   <input
                     {...form.register(config.extra)}
+                    className="mt-1 block w-full rounded-lg border p-2"
+                  />
+                </label>
+              )}
+              {resource === "substations" && (
+                <label className="block text-sm">
+                  Address
+                  <input
+                    {...form.register("address")}
                     className="mt-1 block w-full rounded-lg border p-2"
                   />
                 </label>

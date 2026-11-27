@@ -62,6 +62,10 @@ function SchedulesContent() {
   const status = statuses.find((value) => value === rawStatus);
   const areaId = params.get("areaId") ?? "";
   const [editing, setEditing] = useState<Schedule | null>(null);
+  const [pendingTransition, setPendingTransition] = useState<{
+    schedule: Schedule;
+    status: ScheduleStatus;
+  } | null>(null);
   const queryClient = useQueryClient();
   const schedulesQuery = useQuery({
     queryKey: ["schedules", "admin", page, status, areaId],
@@ -110,7 +114,7 @@ function SchedulesContent() {
     onSuccess: () => {
       toast.success("Draft schedule updated");
       setEditing(null);
-      queryClient.invalidateQueries({ queryKey: ["schedules"] });
+      void queryClient.invalidateQueries();
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
@@ -119,7 +123,8 @@ function SchedulesContent() {
       apiPatch<Schedule>(`/api/v1/schedules/${id}/status`, { status }),
     onSuccess: () => {
       toast.success("Schedule status updated");
-      queryClient.invalidateQueries({ queryKey: ["schedules"] });
+      setPendingTransition(null);
+      void queryClient.invalidateQueries();
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
@@ -222,6 +227,15 @@ function SchedulesContent() {
                   · {dateFormat.format(new Date(schedule.startsAt))} –{" "}
                   {dateFormat.format(new Date(schedule.endsAt))}
                 </p>
+                <p className="mt-1 text-xs text-[#647980]">
+                  Duration:{" "}
+                  {Math.round(
+                    (new Date(schedule.endsAt).getTime() -
+                      new Date(schedule.startsAt).getTime()) /
+                      60000,
+                  )}{" "}
+                  minutes · Reason: {schedule.reason || "Not specified"}
+                </p>
                 <p className="mt-1 text-xs font-semibold text-[#147f73]">
                   {schedule.status.replaceAll("_", " ")}
                 </p>
@@ -250,7 +264,7 @@ function SchedulesContent() {
                         new Date(schedule.startsAt) <= new Date())
                     }
                     onClick={() =>
-                      statusMutation.mutate({ id: schedule.id, status: next })
+                      setPendingTransition({ schedule, status: next })
                     }
                   >
                     {next.replaceAll("_", " ")}
@@ -352,6 +366,44 @@ function SchedulesContent() {
                 </Button>
               </div>
             </form>
+          </div>
+        )}
+        {pendingTransition && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <section
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="schedule-transition-title"
+              className="w-full max-w-md rounded-2xl bg-white p-6"
+            >
+              <h2 id="schedule-transition-title" className="text-xl font-bold">
+                Confirm schedule change
+              </h2>
+              <p className="mt-2 text-sm text-[#647980]">
+                Change {pendingTransition.schedule.title} from{" "}
+                {pendingTransition.schedule.status.replaceAll("_", " ")} to{" "}
+                {pendingTransition.status.replaceAll("_", " ")}?
+              </p>
+              <div className="mt-6 flex gap-2">
+                <Button
+                  disabled={statusMutation.isPending}
+                  onClick={() =>
+                    statusMutation.mutate({
+                      id: pendingTransition.schedule.id,
+                      status: pendingTransition.status,
+                    })
+                  }
+                >
+                  Confirm
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => setPendingTransition(null)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </section>
           </div>
         )}
       </main>

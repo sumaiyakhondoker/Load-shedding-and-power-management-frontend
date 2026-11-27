@@ -8,21 +8,8 @@ import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiGet, apiPost } from "@/lib/api-client";
-import type { PaginationMeta } from "@/lib/types";
+import type { PaginationMeta, Payment } from "@/lib/types";
 
-export type Payment = {
-  id: string;
-  userId: string;
-  outageReportId: string | null;
-  amount: string | number;
-  currency: string;
-  gateway: string;
-  gatewayTransactionId: string | null;
-  status: "PENDING" | "PAID" | "FAILED" | "CANCELLED";
-  purpose: string;
-  createdAt: string;
-  updatedAt: string;
-};
 const statuses = ["PENDING", "PAID", "FAILED", "CANCELLED"] as const;
 const dateFormat = new Intl.DateTimeFormat("en-BD", {
   dateStyle: "medium",

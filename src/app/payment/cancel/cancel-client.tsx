@@ -3,9 +3,9 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { Payment } from "@/app/dashboard/payments/payments-client";
 import { PublicHeader } from "@/components/public-header";
 import { apiGet } from "@/lib/api-client";
+import type { Payment } from "@/lib/types";
 
 export default function PaymentCancelClient() {
   const [paymentId, setPaymentId] = useState<string | null>(null);

@@ -61,7 +61,14 @@ export function fetchSchedules(
 }
 
 export function fetchOutageReports(
-  filters: { page: number; limit: number; search?: string; status?: string },
+  filters: {
+    page: number;
+    limit: number;
+    search?: string;
+    status?: string;
+    areaId?: string;
+    priority?: string;
+  },
   signal?: AbortSignal,
 ) {
   const params = new URLSearchParams({
@@ -70,6 +77,8 @@ export function fetchOutageReports(
   });
   if (filters.search) params.set("search", filters.search);
   if (filters.status) params.set("status", filters.status);
+  if (filters.areaId) params.set("areaId", filters.areaId);
+  if (filters.priority) params.set("priority", filters.priority);
   return apiGet<OutageReportListData>(
     `/api/v1/outage-reports?${params.toString()}`,
     { signal },

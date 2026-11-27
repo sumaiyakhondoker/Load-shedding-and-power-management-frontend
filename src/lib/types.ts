@@ -178,6 +178,20 @@ export type PaginationMeta = {
   totalPages: number;
 };
 
+export type Payment = {
+  id: string;
+  userId: string;
+  outageReportId: string | null;
+  amount: string | number;
+  currency: string;
+  gateway: string;
+  gatewayTransactionId: string | null;
+  status: "PENDING" | "PAID" | "FAILED" | "CANCELLED";
+  purpose: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type ScheduleListData = {
   schedules: Schedule[];
   meta: PaginationMeta;
