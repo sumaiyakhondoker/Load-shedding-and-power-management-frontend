@@ -147,6 +147,7 @@ export type ApiRequestOptions = {
   authenticated?: boolean;
   retryOnUnauthorized?: boolean;
   signal?: AbortSignal;
+  headers?: HeadersInit;
 };
 
 export async function apiRequest<T>(
@@ -163,7 +164,7 @@ export async function apiRequest<T>(
   }
 
   const send = (token: string | null) => {
-    const headers = new Headers();
+    const headers = new Headers(options.headers);
     if (body !== undefined) {
       headers.set("Content-Type", "application/json");
     }
