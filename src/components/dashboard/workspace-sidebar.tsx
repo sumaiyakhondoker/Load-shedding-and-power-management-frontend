@@ -16,10 +16,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
-import { toast } from "sonner";
-import { useSession } from "@/components/auth/session-provider";
+import { usePathname } from "next/navigation";
 import { useNavigationStore } from "@/lib/navigation-store";
 
 const adminNavigation = [
@@ -58,33 +55,13 @@ export function WorkspaceSidebar({
   workspace: "admin" | "technician";
 }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const { user, logout } = useSession();
   const open = useNavigationStore((state) => state.mobileNavigationOpen);
   const toggleMenu = useNavigationStore(
     (state) => state.toggleMobileNavigation,
   );
   const closeMenu = useNavigationStore((state) => state.closeMobileNavigation);
-  const [loggingOut, setLoggingOut] = useState(false);
   const navigation =
     workspace === "admin" ? adminNavigation : technicianNavigation;
-
-  async function handleLogout() {
-    if (loggingOut) return;
-    closeMenu();
-    setLoggingOut(true);
-    try {
-      await logout();
-      router.replace("/login");
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Could not log out.",
-      );
-      router.replace("/login");
-    } finally {
-      setLoggingOut(false);
-    }
-  }
 
   return (
     <aside className="shrink-0 bg-[#112b32] text-white lg:flex lg:min-h-screen lg:w-[252px] lg:flex-col">
@@ -147,29 +124,6 @@ export function WorkspaceSidebar({
             })}
           </ul>
         </nav>
-        <div className="mt-6 border-t border-[#31515a] px-3 pt-4">
-          {workspace === "technician" && (
-            <p className="truncate text-sm font-semibold">{user?.name}</p>
-          )}
-          <p className="truncate text-xs text-[#98bcbb]">{user?.email}</p>
-          {workspace === "admin" && (
-            <Link
-              href="/admin/profile"
-              onClick={closeMenu}
-              className="mt-3 block text-sm font-semibold text-[#c5d6d5] hover:underline"
-            >
-              My profile
-            </Link>
-          )}
-          <button
-            type="button"
-            disabled={loggingOut}
-            onClick={() => void handleLogout()}
-            className="mt-4 text-sm font-semibold text-[#d9ed87] hover:underline disabled:opacity-50"
-          >
-            {loggingOut ? "Logging out…" : "Log out"}
-          </button>
-        </div>
       </div>
     </aside>
   );
