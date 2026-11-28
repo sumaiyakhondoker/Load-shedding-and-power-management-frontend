@@ -1,15 +1,15 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { Button } from "@/components/ui/button";
-import { apiGet } from "@/lib/api-client";
-import type { PaginationMeta, Payment } from "@/lib/types";
 
-const statuses = ["PENDING", "PAID", "FAILED", "CANCELLED"] as const;
+import { fetchPayments, paymentStatuses } from "@/lib/billing";
+
 const dateFormat = new Intl.DateTimeFormat("en-BD", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -24,16 +24,17 @@ function PaymentsContent() {
     Number.isInteger(pageValue) && pageValue > 0 && pageValue <= 100000
       ? pageValue
       : 1;
-  const status = statuses.find((value) => value === params.get("status"));
+  const billId = params.get("billId");
+  const status = paymentStatuses.find(
+    (value) => value === params.get("status"),
+  );
   const paymentsQuery = useQuery({
-    queryKey: ["payments", "customer", page, status],
+    queryKey: ["payments", "customer", page, status, billId],
     queryFn: ({ signal }) => {
       const query = new URLSearchParams({ page: String(page), limit: "10" });
       if (status) query.set("status", status);
-      return apiGet<{ payments: Payment[]; meta: PaginationMeta }>(
-        `/api/v1/payments?${query}`,
-        { signal },
-      );
+      if (billId) query.set("billId", billId);
+      return fetchPayments(query, signal);
     },
   });
   function navigate(changes: Record<string, string | null>) {
@@ -57,10 +58,15 @@ function PaymentsContent() {
             <div>
               <h1 className="text-2xl font-bold">Payment history</h1>
               <p className="mt-2 text-sm text-[#647980]">
-                Recorded transactions and their verified status. New electricity
-                payments will start from an issued bill.
+                View transactions and their latest verified status.
               </p>
             </div>
+            <Link
+              href="/dashboard/bills"
+              className="text-sm font-semibold text-[#147f73] hover:underline"
+            >
+              View electricity bills
+            </Link>
           </div>
           <div className="mt-6">
             <label htmlFor="payment-status" className="sr-only">
@@ -75,13 +81,22 @@ function PaymentsContent() {
               className="h-11 rounded-xl border border-[#dde8e4] bg-white px-4"
             >
               <option value="">All statuses</option>
-              {statuses.map((value) => (
+              {paymentStatuses.map((value) => (
                 <option key={value} value={value}>
                   {value}
                 </option>
               ))}
             </select>
           </div>
+          {billId && (
+            <button
+              type="button"
+              className="mt-3 text-sm font-semibold text-[#147f73] hover:underline"
+              onClick={() => navigate({ billId: null, page: null })}
+            >
+              Show payments for all bills
+            </button>
+          )}
           <section
             aria-label="Payment history"
             className="mt-5 rounded-[14px] bg-white p-5"
@@ -110,7 +125,9 @@ function PaymentsContent() {
             )}
             {paymentsQuery.data?.payments.length === 0 && (
               <p className="py-8 text-center text-[#647980]">
-                No payments found.
+                {billId || status
+                  ? "No payments match these filters."
+                  : "No payments yet."}
               </p>
             )}
             {paymentsQuery.data?.payments.map((payment) => (
@@ -124,6 +141,14 @@ function PaymentsContent() {
                     {dateFormat.format(new Date(payment.createdAt))} ·{" "}
                     {payment.gateway} · {payment.id}
                   </p>
+                  {payment.billId && (
+                    <Link
+                      href={`/dashboard/bills/${payment.billId}`}
+                      className="mt-1 inline-block text-sm font-semibold text-[#147f73] hover:underline"
+                    >
+                      View bill
+                    </Link>
+                  )}
                   <p className="mt-1 text-sm font-semibold">
                     {new Intl.NumberFormat("en", {
                       style: "currency",

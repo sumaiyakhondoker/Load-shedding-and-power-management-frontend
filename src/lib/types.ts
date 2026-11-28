@@ -130,6 +130,7 @@ export type DashboardSection =
   | "schedules"
   | "reports"
   | "profile"
+  | "bills"
   | "payments";
 
 export type DashboardSidebarProps = {
@@ -182,11 +183,12 @@ export type Payment = {
   id: string;
   userId: string;
   outageReportId: string | null;
+  billId: string | null;
   amount: string | number;
   currency: string;
   gateway: string;
   gatewayTransactionId: string | null;
-  status: "PENDING" | "PAID" | "FAILED" | "CANCELLED";
+  status: "PENDING" | "PAID" | "FAILED" | "CANCELLED" | "REFUNDED";
   purpose: string;
   createdAt: string;
   updatedAt: string;

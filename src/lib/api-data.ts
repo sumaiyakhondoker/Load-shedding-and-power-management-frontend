@@ -1,4 +1,5 @@
-import { apiGet, apiPatch } from "@/lib/api-client";
+import { z } from "zod";
+import { ApiError, apiGet, apiPatch } from "@/lib/api-client";
 import type {
   AdminDashboardStats,
   Area,
@@ -101,8 +102,27 @@ export function updateMyProfile(input: {
   return apiPatch<AuthUser>("/api/v1/users/me", input);
 }
 
-export function fetchAdminDashboardStats(signal?: AbortSignal) {
-  return apiGet<AdminDashboardStats>("/api/v1/admin/dashboard-stats", {
-    signal,
+const adminStatsSchema = z.object({
+  totalUsers: z.number().int().nonnegative(),
+  totalZones: z.number().int().nonnegative(),
+  totalSchedules: z.number().int().nonnegative(),
+  totalReports: z.number().int().nonnegative(),
+  openReports: z.number().int().nonnegative(),
+  resolvedReports: z.number().int().nonnegative(),
+});
+
+export async function fetchAdminDashboardStats(
+  signal: AbortSignal,
+): Promise<AdminDashboardStats> {
+  const payload = await apiGet<unknown>("/api/v1/admin/dashboard-stats", {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
   });
+  const stats = adminStatsSchema.safeParse(payload);
+  if (!stats.success) {
+    throw new ApiError(
+      "The server did not return all dashboard statistics.",
+      200,
+    );
+  }
+  return stats.data;
 }

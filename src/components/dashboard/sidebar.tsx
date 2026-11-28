@@ -7,6 +7,7 @@ import {
   CreditCard,
   LayoutDashboard,
   Menu,
+  ReceiptText,
   UserRound,
   X,
 } from "lucide-react";
@@ -41,8 +42,14 @@ const navigation = [
     icon: ClipboardList,
   },
   {
+    id: "bills",
+    label: "Electricity Bills",
+    href: "/dashboard/bills",
+    icon: ReceiptText,
+  },
+  {
     id: "payments",
-    label: "Payments",
+    label: "Payment history",
     href: "/dashboard/payments",
     icon: CreditCard,
   },

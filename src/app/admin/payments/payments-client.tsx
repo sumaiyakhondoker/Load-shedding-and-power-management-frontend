@@ -6,9 +6,9 @@ import { Suspense, useState } from "react";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { Button } from "@/components/ui/button";
 import { apiGet } from "@/lib/api-client";
-import type { PaginationMeta, Payment } from "@/lib/types";
+import { fetchPayments, paymentStatuses } from "@/lib/billing";
+import type { Payment } from "@/lib/types";
 
-const statuses = ["PENDING", "PAID", "FAILED", "CANCELLED"] as const;
 const dateFormat = new Intl.DateTimeFormat("en-BD", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -21,17 +21,18 @@ function AdminPaymentsContent() {
   const rawPage = Number(params.get("page") ?? "1");
   const page =
     Number.isInteger(rawPage) && rawPage > 0 && rawPage <= 100000 ? rawPage : 1;
-  const status = statuses.find((value) => value === params.get("status"));
+  const billId = params.get("billId");
+  const status = paymentStatuses.find(
+    (value) => value === params.get("status"),
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const paymentsQuery = useQuery({
-    queryKey: ["payments", "admin", page, status],
+    queryKey: ["payments", "admin", page, status, billId],
     queryFn: ({ signal }) => {
       const query = new URLSearchParams({ page: String(page), limit: "10" });
       if (status) query.set("status", status);
-      return apiGet<{ payments: Payment[]; meta: PaginationMeta }>(
-        `/api/v1/payments?${query}`,
-        { signal },
-      );
+      if (billId) query.set("billId", billId);
+      return fetchPayments(query, signal);
     },
   });
   const detailQuery = useQuery({
@@ -71,13 +72,22 @@ function AdminPaymentsContent() {
             className="mt-1 block h-11 rounded-xl border border-[#dde8e4] bg-white px-4"
           >
             <option value="">All statuses</option>
-            {statuses.map((value) => (
+            {paymentStatuses.map((value) => (
               <option key={value} value={value}>
                 {value}
               </option>
             ))}
           </select>
         </label>
+        {billId && (
+          <button
+            type="button"
+            className="mt-3 text-sm font-semibold text-[#147f73] hover:underline"
+            onClick={() => navigate({ billId: null, page: null })}
+          >
+            Show payments for all bills
+          </button>
+        )}
         <section
           aria-label="Payment history"
           className="mt-5 overflow-x-auto rounded-[14px] bg-white p-5"
@@ -106,7 +116,9 @@ function AdminPaymentsContent() {
           )}
           {paymentsQuery.data?.payments.length === 0 && (
             <p className="py-8 text-center text-sm text-[#647980]">
-              No payments match this status.
+              {billId || status
+                ? "No payments match these filters."
+                : "No payments yet."}
             </p>
           )}
           {paymentsQuery.data && paymentsQuery.data.payments.length > 0 && (

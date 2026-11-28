@@ -7,7 +7,9 @@ import {
   LayoutDashboard,
   Menu,
   Network,
+  ReceiptText,
   ScrollText,
+  Tags,
   UserRound,
   UsersRound,
   X,
@@ -34,6 +36,8 @@ const adminNavigation = [
   },
   { label: "Infrastructure", href: "/admin/infrastructure", icon: Network },
   { label: "Audit logs", href: "/admin/audit-logs", icon: ScrollText },
+  { label: "Electricity Bills", href: "/admin/bills", icon: ReceiptText },
+  { label: "Electricity Tariffs", href: "/admin/tariffs", icon: Tags },
   { label: "Payments", href: "/admin/payments", icon: CreditCard },
 ] as const;
 

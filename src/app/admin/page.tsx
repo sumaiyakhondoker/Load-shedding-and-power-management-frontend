@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { billingLink } from "@/components/billing/billing-ui";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import {
   fetchAdminDashboardStats,
@@ -47,6 +48,9 @@ export default function AdminPage() {
           Review network activity and manage the next action.
         </p>
         <nav aria-label="Quick actions" className="mt-6 flex flex-wrap gap-2">
+          <Link href="/admin/bills/new" className={billingLink}>
+            Generate Bill
+          </Link>
           {[
             ["Create schedule", "/admin/schedules/new"],
             ["Review pending reports", "/admin/outage-reports?status=REPORTED"],
