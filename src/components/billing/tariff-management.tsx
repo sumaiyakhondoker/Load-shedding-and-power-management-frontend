@@ -1,8 +1,11 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { z } from "zod";
 import {
   BillingError,
   BillingPage,
@@ -10,12 +13,25 @@ import {
   fieldClass,
 } from "@/components/billing/billing-ui";
 import { Button } from "@/components/ui/button";
+import { LoadingIcon } from "@/components/ui/loading-icon";
 import { apiPatch, apiPost } from "@/lib/api-client";
 import {
   type ElectricityTariff,
   fetchTariffs,
   ratePattern,
 } from "@/lib/billing";
+
+const tariffSchema = z.object({
+  name: z.string().trim().min(1, "Enter a tariff name.").max(120),
+  rate: z
+    .string()
+    .regex(new RegExp(`^${ratePattern}$`), "Enter a valid rate per kWh.")
+    .refine((value) => Number(value) > 0, "Rate must be greater than zero."),
+  currency: z.enum(["BDT", "USD"]),
+  active: z.boolean(),
+});
+
+type TariffFormValues = z.infer<typeof tariffSchema>;
 
 function TariffForm({
   tariff,
@@ -25,19 +41,27 @@ function TariffForm({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [validation, setValidation] = useState("");
+  const form = useForm<TariffFormValues>({
+    resolver: zodResolver(tariffSchema),
+    defaultValues: {
+      name: tariff?.name ?? "",
+      rate: tariff?.ratePerUnit ?? "",
+      currency: tariff?.currency ?? "BDT",
+      active: tariff?.isActive ?? true,
+    },
+  });
   const save = useMutation({
-    mutationFn: (form: FormData) => {
+    mutationFn: (formValues: TariffFormValues) => {
       const values = {
-        name: String(form.get("name")).trim(),
-        ratePerUnit: String(form.get("rate")),
-        isActive: form.has("active"),
+        name: formValues.name,
+        ratePerUnit: formValues.rate,
+        isActive: formValues.active,
       };
       return tariff
         ? apiPatch<ElectricityTariff>(`/api/v1/tariffs/${tariff.id}`, values)
         : apiPost<ElectricityTariff>("/api/v1/tariffs", {
             ...values,
-            currency: form.get("currency"),
+            currency: formValues.currency,
           });
     },
     onSuccess: () => {
@@ -50,16 +74,8 @@ function TariffForm({
   return (
     <form
       className="mt-5 rounded-[14px] bg-white p-6"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        if (!String(form.get("name")).trim() || Number(form.get("rate")) <= 0) {
-          setValidation("Enter a tariff name and a positive rate per unit.");
-          return;
-        }
-        setValidation("");
-        if (!save.isPending) save.mutate(form);
-      }}
+      onSubmit={form.handleSubmit((values) => save.mutate(values))}
+      noValidate
     >
       <h2 className="text-lg font-semibold">
         {tariff ? "Edit tariff" : "New tariff"}
@@ -68,48 +84,58 @@ function TariffForm({
         <label className="text-sm font-medium">
           Tariff name
           <input
-            name="name"
+            {...form.register("name")}
             className={fieldClass}
-            defaultValue={tariff?.name}
-            required
-            maxLength={120}
+            aria-invalid={!!form.formState.errors.name}
           />
+          {form.formState.errors.name && (
+            <span className="block text-xs text-[#8d302a]">
+              {form.formState.errors.name.message}
+            </span>
+          )}
         </label>
         <label className="text-sm font-medium">
           Rate per kWh
           <input
-            name="rate"
+            {...form.register("rate")}
             className={fieldClass}
-            defaultValue={tariff?.ratePerUnit}
             inputMode="decimal"
-            pattern={ratePattern}
-            required
+            aria-invalid={!!form.formState.errors.rate}
           />
+          {form.formState.errors.rate && (
+            <span className="block text-xs text-[#8d302a]">
+              {form.formState.errors.rate.message}
+            </span>
+          )}
         </label>
-        <label className="text-sm font-medium">
-          Currency
-          <select
-            name="currency"
-            className={fieldClass}
-            defaultValue={tariff?.currency ?? "BDT"}
-            disabled={!!tariff}
-          >
-            <option value="BDT">BDT</option>
-            <option value="USD">USD</option>
-          </select>
-        </label>
+        <div className="text-sm font-medium">
+          <span>Currency</span>
+          {tariff ? (
+            <>
+              <input type="hidden" {...form.register("currency")} />
+              <span className={`${fieldClass} block bg-[#f4f7f5]`}>
+                {tariff.currency}
+              </span>
+            </>
+          ) : (
+            <select
+              {...form.register("currency")}
+              aria-label="Currency"
+              className={fieldClass}
+            >
+              <option value="BDT">BDT</option>
+              <option value="USD">USD</option>
+            </select>
+          )}
+        </div>
         <label className="flex items-center gap-2 text-sm font-medium">
-          <input
-            name="active"
-            type="checkbox"
-            defaultChecked={tariff?.isActive ?? true}
-          />
+          <input {...form.register("active")} type="checkbox" />
           Active tariff
         </label>
       </div>
-      {(validation || save.error) && (
+      {save.error && (
         <div className="mt-4">
-          <BillingError message={validation || save.error?.message || ""} />
+          <BillingError message={save.error.message} />
         </div>
       )}
       <div className="mt-5 flex gap-3">
@@ -119,6 +145,7 @@ function TariffForm({
           disabled={save.isPending}
           className="bg-[#147f73] text-white hover:bg-[#116a61]"
         >
+          {save.isPending && <LoadingIcon />}
           {save.isPending ? "Saving…" : "Save tariff"}
         </Button>
         <Button

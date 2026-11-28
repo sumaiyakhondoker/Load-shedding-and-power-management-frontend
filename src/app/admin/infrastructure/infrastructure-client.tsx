@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -88,6 +88,11 @@ const formSchema = z.object({
   address: z.string(),
   parentId: z.string(),
 });
+const searchSchema = z.object({
+  search: z.string().trim().max(100, "Search must be 100 characters or fewer."),
+  parentId: z.string(),
+});
+type SearchValues = z.infer<typeof searchSchema>;
 
 async function fetchPage(
   resource: Resource,
@@ -136,8 +141,10 @@ function InfrastructureContent() {
       : 1;
   const search = params.get("search") ?? "";
   const parentId = params.get("parentId") ?? "";
-  const [searchDraft, setSearchDraft] = useState(search);
-  useEffect(() => setSearchDraft(search), [search]);
+  const searchForm = useForm<SearchValues>({
+    resolver: zodResolver(searchSchema),
+    values: { search, parentId },
+  });
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [deleting, setDeleting] = useState<Row | null>(null);
   const queryClient = useQueryClient();
@@ -263,29 +270,33 @@ function InfrastructureContent() {
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <form
             id="resource-search-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              navigate({ search: searchDraft.trim(), page: null });
-            }}
+            onSubmit={searchForm.handleSubmit(({ search }) =>
+              navigate({ search, page: null }),
+            )}
+            noValidate
             className="flex items-center gap-2"
           >
             <input
               type="search"
-              maxLength={100}
+              {...searchForm.register("search")}
               aria-label="Search resources"
-              value={searchDraft}
-              onChange={(event) => setSearchDraft(event.target.value)}
+              aria-invalid={!!searchForm.formState.errors.search}
               className="h-11 rounded-xl border border-[#dde8e4] bg-white px-4"
               placeholder="Search name or code"
             />
+            {searchForm.formState.errors.search && (
+              <span className="text-xs text-[#8d302a]">
+                {searchForm.formState.errors.search.message}
+              </span>
+            )}
           </form>
           {config.parent && (
             <select
               aria-label={`Filter by ${config.parent.label}`}
-              value={parentId}
-              onChange={(event) =>
-                navigate({ parentId: event.target.value, page: null })
-              }
+              {...searchForm.register("parentId", {
+                onChange: (event) =>
+                  navigate({ parentId: event.target.value, page: null }),
+              })}
               className="h-11 rounded-xl border border-[#dde8e4] bg-white px-4"
             >
               <option value="">All {config.parent.label.toLowerCase()}s</option>

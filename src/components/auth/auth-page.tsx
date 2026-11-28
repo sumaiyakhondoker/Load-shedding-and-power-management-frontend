@@ -5,8 +5,10 @@ import { useEffect } from "react";
 import { AuthLayout } from "@/components/auth/auth-layout";
 import { LoginForm } from "@/components/auth/login-form";
 import { RegisterForm } from "@/components/auth/register-form";
+import { SessionLoading } from "@/components/auth/session-loading";
 import { useSession } from "@/components/auth/session-provider";
 import { getRoleHome } from "@/lib/auth";
+import { getSafeReturnPath } from "@/lib/auth-routes";
 import type { AuthPageProps } from "@/lib/types";
 
 export function AuthPage({ mode }: AuthPageProps) {
@@ -15,24 +17,21 @@ export function AuthPage({ mode }: AuthPageProps) {
 
   useEffect(() => {
     if (status === "authenticated" && user) {
-      router.replace(getRoleHome(user.role));
+      router.replace(
+        getSafeReturnPath(
+          new URLSearchParams(window.location.search).get("next"),
+          user.role,
+        ) ?? getRoleHome(user.role),
+      );
     }
   }, [router, status, user]);
 
   if (status === "loading") {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f4f7f5] text-sm text-[#647980]">
-        <output>Checking your session…</output>
-      </main>
-    );
+    return <SessionLoading message="Checking your session…" />;
   }
 
   if (status === "authenticated") {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f4f7f5] text-sm text-[#647980]">
-        <output>Redirecting to your workspace…</output>
-      </main>
-    );
+    return <SessionLoading message="Redirecting to your workspace…" />;
   }
 
   return (

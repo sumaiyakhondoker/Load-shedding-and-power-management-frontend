@@ -1,5 +1,6 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
   keepPreviousData,
   useMutation,
@@ -8,7 +9,8 @@ import {
 } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
-import { useSession } from "@/components/auth/session-provider";
+import { useForm, useWatch } from "react-hook-form";
+import { z } from "zod";
 import {
   BillingError,
   BillingPage,
@@ -18,6 +20,7 @@ import {
   fieldClass,
 } from "@/components/billing/billing-ui";
 import { Button } from "@/components/ui/button";
+import { LoadingIcon } from "@/components/ui/loading-icon";
 import { apiGet } from "@/lib/api-client";
 import {
   type BillList as BillListData,
@@ -28,6 +31,13 @@ import {
   isPayable,
 } from "@/lib/billing";
 import { startBillCheckout } from "@/lib/checkout";
+import { useSessionStore } from "@/lib/session-store";
+
+const filterSchema = z.object({
+  status: z.union([z.enum(billStatuses), z.literal("")]),
+  search: z.string().trim().max(100, "Search must be 100 characters or fewer."),
+});
+type FilterValues = z.infer<typeof filterSchema>;
 
 function BillListPayButton({
   billId,
@@ -53,6 +63,7 @@ function BillListPayButton({
         onClick={() => checkout.mutate()}
         className="h-10 rounded-xl bg-[#147f73] px-4 text-white hover:bg-[#116a61]"
       >
+        {(checkout.isPending || checkout.isSuccess) && <LoadingIcon />}
         {checkout.isPending || checkout.isSuccess
           ? "Opening Checkout…"
           : "Pay Bill"}
@@ -63,9 +74,13 @@ function BillListPayButton({
 }
 
 export function BillList({ admin }: { admin: boolean }) {
-  const { user } = useSession();
+  const user = useSessionStore((state) => state.user);
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState("");
+  const filterForm = useForm<FilterValues>({
+    resolver: zodResolver(filterSchema),
+    defaultValues: { status: "", search: "" },
+  });
+  const status = useWatch({ control: filterForm.control, name: "status" });
   const [search, setSearch] = useState("");
   const basePath = admin ? "/admin/bills" : "/dashboard/bills";
   const billQuery = useQuery({
@@ -99,11 +114,7 @@ export function BillList({ admin }: { admin: boolean }) {
           Bill status
           <select
             className={fieldClass}
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value);
-              setPage(1);
-            }}
+            {...filterForm.register("status", { onChange: () => setPage(1) })}
           >
             <option value="">All statuses</option>
             {billStatuses.map((value) => (
@@ -115,25 +126,26 @@ export function BillList({ admin }: { admin: boolean }) {
         </label>
         {admin && (
           <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              setSearch(
-                String(
-                  new FormData(event.currentTarget).get("billSearch") ?? "",
-                ).trim(),
-              );
+            onSubmit={filterForm.handleSubmit((values) => {
+              setSearch(values.search);
               setPage(1);
-            }}
+            })}
             className="flex items-end gap-2"
+            noValidate
           >
             <label className="text-sm font-medium">
               Bill number or customer
               <input
-                name="billSearch"
+                {...filterForm.register("search")}
                 type="search"
-                maxLength={100}
                 className={fieldClass}
+                aria-invalid={!!filterForm.formState.errors.search}
               />
+              {filterForm.formState.errors.search && (
+                <span className="block text-xs text-[#8d302a]">
+                  {filterForm.formState.errors.search.message}
+                </span>
+              )}
             </label>
             <button type="submit" className={billingLink}>
               Search
@@ -147,7 +159,8 @@ export function BillList({ admin }: { admin: boolean }) {
         className="overflow-x-auto rounded-[14px] bg-white p-5"
       >
         {billQuery.isPending && (
-          <output className="block py-8 text-center text-sm text-[#647980]">
+          <output className="flex items-center justify-center gap-2 py-8 text-center text-sm text-[#647980]">
+            <LoadingIcon />
             Loading bills…
           </output>
         )}

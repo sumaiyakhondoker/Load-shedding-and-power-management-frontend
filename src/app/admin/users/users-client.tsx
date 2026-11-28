@@ -1,19 +1,31 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
-import { useSession } from "@/components/auth/session-provider";
+import { z } from "zod";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { Button } from "@/components/ui/button";
 import { apiGet, apiPatch } from "@/lib/api-client";
+import { useSessionStore } from "@/lib/session-store";
 import type { AuthUser, PaginationMeta, UserRole } from "@/lib/types";
 
 const roles: UserRole[] = ["ADMIN", "TECHNICIAN", "CUSTOMER"];
+const searchSchema = z.object({
+  search: z.string().trim().max(100, "Search must be 100 characters or fewer."),
+  role: z.union([z.enum(roles as [UserRole, ...UserRole[]]), z.literal("")]),
+});
+const roleSchema = z.object({
+  role: z.enum(roles as [UserRole, ...UserRole[]]),
+});
+type SearchValues = z.infer<typeof searchSchema>;
+type RoleValues = z.infer<typeof roleSchema>;
 
 function UsersContent() {
-  const { user: currentUser } = useSession();
+  const currentUser = useSessionStore((state) => state.user);
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -23,11 +35,17 @@ function UsersContent() {
       ? pageValue
       : 1;
   const search = (params.get("search") ?? "").slice(0, 100);
-  const [searchDraft, setSearchDraft] = useState(search);
-  useEffect(() => setSearchDraft(search), [search]);
   const role = roles.find((value) => value === params.get("role"));
+  const searchForm = useForm<SearchValues>({
+    resolver: zodResolver(searchSchema),
+    values: { search, role: role ?? "" },
+  });
   const [editing, setEditing] = useState<AuthUser | null>(null);
-  const [nextRole, setNextRole] = useState<UserRole>("CUSTOMER");
+  const roleForm = useForm<RoleValues>({
+    resolver: zodResolver(roleSchema),
+    values: { role: editing?.role ?? "CUSTOMER" },
+  });
+  const nextRole = useWatch({ control: roleForm.control, name: "role" });
   const queryClient = useQueryClient();
   const usersQuery = useQuery({
     queryKey: ["admin", "users", page, search, role],
@@ -50,9 +68,9 @@ function UsersContent() {
     router.push(`${pathname}?${next}`);
   }
   const updateRole = useMutation({
-    mutationFn: () =>
+    mutationFn: (values: RoleValues) =>
       apiPatch<AuthUser>(`/api/v1/admin/users/${editing?.id}/role`, {
-        role: nextRole,
+        role: values.role,
       }),
     onSuccess: () => {
       toast.success("User role updated");
@@ -77,27 +95,31 @@ function UsersContent() {
           <form
             id="user-search-form"
             className="flex items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              navigate({ search: searchDraft.trim(), page: null });
-            }}
+            onSubmit={searchForm.handleSubmit(({ search }) =>
+              navigate({ search, page: null }),
+            )}
+            noValidate
           >
             <input
               type="search"
-              maxLength={100}
+              {...searchForm.register("search")}
               aria-label="Search by name or email"
-              value={searchDraft}
-              onChange={(event) => setSearchDraft(event.target.value)}
+              aria-invalid={!!searchForm.formState.errors.search}
               placeholder="Search name or email"
               className="h-11 rounded-xl border border-[#dde8e4] bg-white px-4"
             />
+            {searchForm.formState.errors.search && (
+              <span className="text-xs text-[#8d302a]">
+                {searchForm.formState.errors.search.message}
+              </span>
+            )}
           </form>
           <select
             aria-label="Filter by role"
-            value={role ?? ""}
-            onChange={(event) =>
-              navigate({ role: event.target.value, page: null })
-            }
+            {...searchForm.register("role", {
+              onChange: (event) =>
+                navigate({ role: event.target.value, page: null }),
+            })}
             className="h-11 rounded-xl border border-[#dde8e4] bg-white px-4"
           >
             <option value="">All roles</option>
@@ -183,7 +205,6 @@ function UsersContent() {
                           disabled={user.id === currentUser?.id}
                           onClick={() => {
                             setEditing(user);
-                            setNextRole(user.role);
                           }}
                         >
                           Change role
@@ -224,7 +245,13 @@ function UsersContent() {
         )}
         {editing && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <div className="w-full max-w-md rounded-2xl bg-white p-6">
+            <form
+              className="w-full max-w-md rounded-2xl bg-white p-6"
+              onSubmit={roleForm.handleSubmit((values) =>
+                updateRole.mutate(values),
+              )}
+              noValidate
+            >
               <h2 className="text-xl font-bold">Change role</h2>
               <p className="mt-2 text-sm text-[#647980]">
                 {editing.name} · {editing.email}
@@ -241,10 +268,7 @@ function UsersContent() {
               </label>
               <select
                 id="new-role"
-                value={nextRole}
-                onChange={(event) =>
-                  setNextRole(event.target.value as UserRole)
-                }
+                {...roleForm.register("role")}
                 className="mt-2 h-11 w-full rounded-xl border border-[#dde8e4] px-3"
               >
                 {roles.map((item) => (
@@ -253,22 +277,31 @@ function UsersContent() {
                   </option>
                 ))}
               </select>
+              {roleForm.formState.errors.role && (
+                <p className="mt-2 text-sm text-[#8d302a]">
+                  {roleForm.formState.errors.role.message}
+                </p>
+              )}
               <div className="mt-6 flex gap-2">
                 <Button
+                  type="submit"
                   disabled={
                     nextRole === editing.role ||
                     updateRole.isPending ||
                     editing.id === currentUser?.id
                   }
-                  onClick={() => updateRole.mutate()}
                 >
                   Save role
                 </Button>
-                <Button variant="outline" onClick={() => setEditing(null)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditing(null)}
+                >
                   Cancel
                 </Button>
               </div>
-            </div>
+            </form>
           </div>
         )}
       </main>

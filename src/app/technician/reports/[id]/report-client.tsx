@@ -7,11 +7,11 @@ import { useParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { useSession } from "@/components/auth/session-provider";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { Button } from "@/components/ui/button";
 import { apiPatch } from "@/lib/api-client";
 import { fetchArea, fetchOutageReport } from "@/lib/api-data";
+import { useSessionStore } from "@/lib/session-store";
 import type { OutageReport } from "@/lib/types";
 
 const resolutionSchema = z.object({
@@ -25,7 +25,7 @@ const dateFormat = new Intl.DateTimeFormat("en-BD", {
 
 export default function TechnicianReportClient() {
   const { id } = useParams<{ id: string }>();
-  const { user } = useSession();
+  const user = useSessionStore((state) => state.user);
   const queryClient = useQueryClient();
   const reportQuery = useQuery({
     queryKey: ["outage-report", id],

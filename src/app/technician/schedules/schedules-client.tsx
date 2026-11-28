@@ -1,9 +1,12 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { Button } from "@/components/ui/button";
 import { fetchAllAreas, fetchSchedules } from "@/lib/api-data";
@@ -15,6 +18,13 @@ const statuses: ScheduleStatus[] = [
   "COMPLETED",
   "CANCELLED",
 ];
+const filterSchema = z.object({
+  areaId: z.string(),
+  status: z.union([
+    z.enum(statuses as [ScheduleStatus, ...ScheduleStatus[]]),
+    z.literal(""),
+  ]),
+});
 const dateFormat = new Intl.DateTimeFormat("en-BD", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -31,6 +41,10 @@ function SchedulesContent() {
       : 1;
   const areaId = params.get("areaId") ?? "";
   const status = statuses.find((value) => value === params.get("status"));
+  const filterForm = useForm<z.infer<typeof filterSchema>>({
+    resolver: zodResolver(filterSchema),
+    values: { areaId, status: status ?? "" },
+  });
   const areasQuery = useQuery({
     queryKey: ["areas", "all"],
     queryFn: ({ signal }) => fetchAllAreas(signal),
@@ -73,10 +87,10 @@ function SchedulesContent() {
           <label className="text-sm">
             Area
             <select
-              value={areaId}
-              onChange={(event) =>
-                navigate({ areaId: event.target.value, page: null })
-              }
+              {...filterForm.register("areaId", {
+                onChange: (event) =>
+                  navigate({ areaId: event.target.value, page: null }),
+              })}
               className="mt-2 block h-11 min-w-48 rounded-xl border border-[#dde8e4] bg-white px-3"
             >
               <option value="">All areas</option>
@@ -90,10 +104,10 @@ function SchedulesContent() {
           <label className="text-sm">
             Status
             <select
-              value={status ?? ""}
-              onChange={(event) =>
-                navigate({ status: event.target.value, page: null })
-              }
+              {...filterForm.register("status", {
+                onChange: (event) =>
+                  navigate({ status: event.target.value, page: null }),
+              })}
               className="mt-2 block h-11 min-w-48 rounded-xl border border-[#dde8e4] bg-white px-3"
             >
               <option value="">All statuses</option>

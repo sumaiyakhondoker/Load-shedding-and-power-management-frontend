@@ -10,6 +10,7 @@ import { z } from "zod";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { Button } from "@/components/ui/button";
+import { LoadingIcon } from "@/components/ui/loading-icon";
 import { apiPost } from "@/lib/api-client";
 import { fetchAllAreas } from "@/lib/api-data";
 import type { OutageReport } from "@/lib/types";
@@ -142,6 +143,7 @@ export default function NewReportClient() {
                 disabled={createReport.isPending || !areasQuery.data?.length}
                 className="mt-5 h-11 bg-[#147f73] px-6 text-white hover:bg-[#106c62]"
               >
+                {createReport.isPending && <LoadingIcon />}
                 {createReport.isPending ? "Submitting…" : "Submit report"}
               </Button>
             </form>

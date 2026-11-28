@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useSession } from "@/components/auth/session-provider";
 import { BillForm } from "@/components/billing/bill-form";
 import {
   BillingError,
@@ -14,6 +13,7 @@ import {
 } from "@/components/billing/billing-ui";
 import { PayBill } from "@/components/billing/pay-bill";
 import { Button } from "@/components/ui/button";
+import { LoadingIcon } from "@/components/ui/loading-icon";
 import { apiGet, apiPatch } from "@/lib/api-client";
 import {
   type BillDetails as BillDetailsData,
@@ -22,6 +22,7 @@ import {
   billingPeriod,
   isPayable,
 } from "@/lib/billing";
+import { useSessionStore } from "@/lib/session-store";
 
 function AdminBillActions({ bill }: { bill: BillDetailsData }) {
   const [action, setAction] = useState<"edit" | "cancel" | null>(null);
@@ -63,6 +64,7 @@ function AdminBillActions({ bill }: { bill: BillDetailsData }) {
               disabled={cancel.isPending}
               onClick={() => cancel.mutate()}
             >
+              {cancel.isPending && <LoadingIcon />}
               {cancel.isPending ? "Cancelling…" : "Confirm cancellation"}
             </Button>
             <Button
@@ -98,7 +100,7 @@ function AdminBillActions({ bill }: { bill: BillDetailsData }) {
 
 export function BillDetails({ admin }: { admin: boolean }) {
   const { id } = useParams<{ id: string }>();
-  const { user } = useSession();
+  const user = useSessionStore((state) => state.user);
   const billQuery = useQuery({
     queryKey: ["bills", "detail", admin, id],
     queryFn: ({ signal }) =>
@@ -137,7 +139,8 @@ export function BillDetails({ admin }: { admin: boolean }) {
       </Link>
       <h1 className="my-5 text-2xl font-bold">Electricity bill details</h1>
       {billQuery.isPending && (
-        <output className="block rounded-[14px] bg-white p-6 text-sm text-[#647980]">
+        <output className="flex items-center gap-2 rounded-[14px] bg-white p-6 text-sm text-[#647980]">
+          <LoadingIcon />
           Loading bill…
         </output>
       )}

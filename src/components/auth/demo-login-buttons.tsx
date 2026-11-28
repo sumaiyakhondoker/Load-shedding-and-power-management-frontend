@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingIcon } from "@/components/ui/loading-icon";
 import type { UserRole } from "@/lib/types";
 
 type DemoAccount = {
@@ -59,7 +60,14 @@ export function DemoLoginButtons({
             onClick={() => onLogin(account.role)}
             className="min-h-10 rounded-[9px] border border-[#d7e4df] px-2 text-[12px] font-semibold text-[#147f73] transition hover:bg-[#edf5f1] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {pendingRole === account.role ? "Signing in…" : account.label}
+            {pendingRole === account.role ? (
+              <span className="inline-flex items-center gap-2">
+                <LoadingIcon />
+                Signing in…
+              </span>
+            ) : (
+              account.label
+            )}
           </button>
         ))}
       </div>

@@ -2,10 +2,10 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useSession } from "@/components/auth/session-provider";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { fetchArea, fetchOutageReports, fetchSchedules } from "@/lib/api-data";
+import { useSessionStore } from "@/lib/session-store";
 import type {
   MetricCardProps,
   OutageStatus,
@@ -61,7 +61,7 @@ function QueryError({
 }
 
 export default function DashboardPage() {
-  const { user } = useSession();
+  const user = useSessionStore((state) => state.user);
   const areaId = user?.areaId ?? undefined;
   const areaQuery = useQuery({
     queryKey: ["areas", areaId],

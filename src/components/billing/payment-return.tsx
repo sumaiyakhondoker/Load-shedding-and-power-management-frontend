@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { RoleGuard } from "@/components/auth/role-guard";
-import { useSession } from "@/components/auth/session-provider";
 import {
   BillingError,
   BillStatusBadge,
   billingLink,
 } from "@/components/billing/billing-ui";
 import { PublicHeader } from "@/components/public-header";
+import { LoadingIcon } from "@/components/ui/loading-icon";
 import { apiGet, apiPost } from "@/lib/api-client";
 import { billingAmount } from "@/lib/billing";
 import {
@@ -20,12 +20,13 @@ import {
   getCheckoutAttempt,
   getCheckoutReference,
 } from "@/lib/checkout";
+import { useSessionStore } from "@/lib/session-store";
 import type { Payment, UserRole } from "@/lib/types";
 
 const customerRoles: UserRole[] = ["CUSTOMER"];
 
 function PaymentReturnContent({ cancelled }: { cancelled: boolean }) {
-  const { user } = useSession();
+  const user = useSessionStore((state) => state.user);
   const queryClient = useQueryClient();
   const sessionId = useSearchParams().get("session_id");
   const reconciliationAttempted = useRef<string | null>(null);
@@ -145,14 +146,17 @@ function PaymentReturnContent({ cancelled }: { cancelled: boolean }) {
 
   return (
     <div className="min-h-screen bg-[#f4f7f5] text-[#17303b]">
-      <PublicHeader />
+      <PublicHeader dashboardHref="/dashboard" />
       <main className="mx-auto max-w-[900px] px-5 py-20">
         <section
           className="rounded-[14px] bg-white p-8 sm:p-12"
           aria-busy={loading}
         >
           <div aria-live="polite">
-            <h1 className="text-3xl font-bold">{title}</h1>
+            <h1 className="flex items-center gap-3 text-3xl font-bold">
+              {loading && <LoadingIcon className="size-7" />}
+              {title}
+            </h1>
             <p className="mt-4 text-[#647980]">{description}</p>
           </div>
           {paymentQuery.isError && (

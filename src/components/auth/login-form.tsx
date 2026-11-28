@@ -12,6 +12,7 @@ import {
 import { DemoLoginButtons } from "@/components/auth/demo-login-buttons";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { useAuthRequest } from "@/components/auth/use-auth-request";
+import { LoadingIcon } from "@/components/ui/loading-icon";
 import { loginSchema } from "@/lib/auth";
 import type { LoginFormValues } from "@/lib/types";
 
@@ -95,7 +96,8 @@ export function LoginForm() {
       />
       {authMutation.isPending &&
         authMutation.variables?.method === "google" && (
-          <output className="mt-2 block text-center text-sm text-[#647980]">
+          <output className="mt-2 flex items-center justify-center gap-2 text-center text-sm text-[#647980]">
+            <LoadingIcon />
             Signing in with Google…
           </output>
         )}

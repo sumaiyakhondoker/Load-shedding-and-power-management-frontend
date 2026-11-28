@@ -6,6 +6,7 @@ import { useCallback, useRef } from "react";
 import { toast } from "sonner";
 import { useSession } from "@/components/auth/session-provider";
 import { getRoleHome, submitAuthRequest } from "@/lib/auth";
+import { getSafeReturnPath } from "@/lib/auth-routes";
 import type { AuthRequest } from "@/lib/types";
 
 export function useAuthRequest() {
@@ -27,7 +28,12 @@ export function useAuthRequest() {
           ? "Account created successfully"
           : "Signed in successfully",
       );
-      router.replace(getRoleHome(user.role));
+      router.replace(
+        getSafeReturnPath(
+          new URLSearchParams(window.location.search).get("next"),
+          user.role,
+        ) ?? getRoleHome(user.role),
+      );
     },
     onError: (error) => toast.error(error.message || "Authentication failed."),
   });

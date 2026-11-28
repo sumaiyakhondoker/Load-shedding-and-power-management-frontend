@@ -1,10 +1,13 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
+import { z } from "zod";
 import {
   BillingError,
   BillingPage,
@@ -12,6 +15,7 @@ import {
   fieldClass,
 } from "@/components/billing/billing-ui";
 import { Button } from "@/components/ui/button";
+import { LoadingIcon } from "@/components/ui/loading-icon";
 import { apiGet, apiPatch, apiPost } from "@/lib/api-client";
 import {
   billingMonth,
@@ -25,14 +29,58 @@ import type { AuthUser, PaginationMeta } from "@/lib/types";
 
 type Customer = Pick<AuthUser, "id" | "name" | "email">;
 
+const readingSchema = z
+  .string()
+  .regex(
+    new RegExp(`^${readingPattern}$`),
+    "Enter a valid meter reading (up to two decimals).",
+  );
+const billFormSchema = z
+  .object({
+    customerId: z.string(),
+    month: z.string(),
+    year: z.string(),
+    previousMeterReading: readingSchema,
+    currentMeterReading: readingSchema,
+    additionalCharges: z
+      .string()
+      .regex(
+        new RegExp(`^${chargesPattern}$`),
+        "Enter valid additional charges.",
+      ),
+    tariffId: z.string(),
+    issueDate: z.string(),
+    dueDate: z.iso.date("Enter a valid due date."),
+  })
+  .superRefine((values, context) => {
+    if (
+      Number(values.currentMeterReading) < Number(values.previousMeterReading)
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["currentMeterReading"],
+        message: "Current reading must be at least the previous reading.",
+      });
+    }
+    if (values.issueDate && values.dueDate < values.issueDate) {
+      context.addIssue({
+        code: "custom",
+        path: ["dueDate"],
+        message: "Due date cannot be before the issue date.",
+      });
+    }
+  });
+type BillFormValues = z.infer<typeof billFormSchema>;
+
 function CustomerPicker({
-  customer,
+  value,
   onSelect,
 }: {
-  customer: Customer | null;
-  onSelect: (customer: Customer | null) => void;
+  value: string;
+  onSelect: (customerId: string) => void;
 }) {
   const [page, setPage] = useState(1);
+  const selectedCustomer = useRef<Customer | null>(null);
   const customers = useQuery({
     queryKey: ["admin", "billing-customers", page],
     queryFn: ({ signal }) => {
@@ -48,9 +96,12 @@ function CustomerPicker({
     },
   });
   const choices = customers.data?.users ?? [];
+  const retainedCustomer = selectedCustomer.current;
   const options =
-    customer && !choices.some(({ id }) => id === customer.id)
-      ? [customer, ...choices]
+    retainedCustomer &&
+    value === retainedCustomer.id &&
+    !choices.some(({ id }) => id === value)
+      ? [retainedCustomer, ...choices]
       : choices;
 
   return (
@@ -60,12 +111,12 @@ function CustomerPicker({
         <select
           required
           className={fieldClass}
-          value={customer?.id ?? ""}
-          onChange={(event) =>
-            onSelect(
-              options.find(({ id }) => id === event.target.value) ?? null,
-            )
-          }
+          value={value}
+          onChange={(event) => {
+            selectedCustomer.current =
+              options.find(({ id }) => id === event.target.value) ?? null;
+            onSelect(event.target.value);
+          }}
         >
           <option value="">Select a customer</option>
           {options.map((option) => (
@@ -105,11 +156,66 @@ export function BillForm({
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const formRef = useRef<HTMLFormElement>(null);
-  const [customer, setCustomer] = useState<Customer | null>(null);
-  const [previous, setPrevious] = useState(bill?.previousMeterReading ?? "");
-  const [current, setCurrent] = useState(bill?.currentMeterReading ?? "");
-  const [tariffId, setTariffId] = useState("");
+  const form = useForm<BillFormValues>({
+    resolver: zodResolver(
+      billFormSchema.superRefine((values, context) => {
+        if (bill) return;
+        if (!z.uuid().safeParse(values.customerId).success)
+          context.addIssue({
+            code: "custom",
+            path: ["customerId"],
+            message: "Select a customer.",
+          });
+        if (!/^(?:[1-9]|1[0-2])$/.test(values.month))
+          context.addIssue({
+            code: "custom",
+            path: ["month"],
+            message: "Select a billing month.",
+          });
+        if (!/^[2-9][0-9]{3}$/.test(values.year))
+          context.addIssue({
+            code: "custom",
+            path: ["year"],
+            message: "Enter a valid billing year.",
+          });
+        if (!values.tariffId)
+          context.addIssue({
+            code: "custom",
+            path: ["tariffId"],
+            message: "Select an electricity tariff.",
+          });
+        if (!z.iso.date().safeParse(values.issueDate).success)
+          context.addIssue({
+            code: "custom",
+            path: ["issueDate"],
+            message: "Enter a valid issue date.",
+          });
+      }),
+    ),
+    defaultValues: {
+      customerId: "",
+      month: "",
+      year: "",
+      previousMeterReading: bill?.previousMeterReading ?? "",
+      currentMeterReading: bill?.currentMeterReading ?? "",
+      additionalCharges: bill?.additionalCharges ?? "0",
+      tariffId: "",
+      issueDate: bill?.issueDate.slice(0, 10) ?? "",
+      dueDate: bill?.dueDate.slice(0, 10) ?? "",
+    },
+  });
+  const [customerId, previous, current, charges, tariffId, issueDate] =
+    useWatch({
+      control: form.control,
+      name: [
+        "customerId",
+        "previousMeterReading",
+        "currentMeterReading",
+        "additionalCharges",
+        "tariffId",
+        "issueDate",
+      ],
+    });
   const tariffs = useQuery({
     queryKey: ["tariffs", "active"],
     queryFn: ({ signal }) => fetchTariffs(signal, true),
@@ -122,20 +228,10 @@ export function BillForm({
   const rate =
     selectedTariff?.ratePerUnit ?? (tariffId ? "" : (bill?.ratePerUnit ?? ""));
   const currency = selectedTariff?.currency ?? bill?.currency;
-  const [charges, setCharges] = useState(bill?.additionalCharges ?? "0");
-  const [issueDate, setIssueDate] = useState(
-    bill?.issueDate.slice(0, 10) ?? "",
-  );
   const preview = calculateBill(previous, current, rate, charges || "0");
 
   function clearForm() {
-    formRef.current?.reset();
-    setCustomer(null);
-    setPrevious("");
-    setCurrent("");
-    setTariffId("");
-    setCharges("0");
-    setIssueDate("");
+    form.reset();
   }
 
   function closeForm() {
@@ -145,22 +241,22 @@ export function BillForm({
   }
 
   const save = useMutation({
-    mutationFn: (data: FormData) => {
+    mutationFn: (data: BillFormValues) => {
       const fields = {
-        previousMeterReading: previous,
-        currentMeterReading: current,
+        previousMeterReading: data.previousMeterReading,
+        currentMeterReading: data.currentMeterReading,
         ...(selectedTariff && { tariffId: selectedTariff.id }),
-        additionalCharges: charges || "0",
-        dueDate: String(data.get("dueDate")),
+        additionalCharges: data.additionalCharges,
+        dueDate: data.dueDate,
       };
       return bill
         ? apiPatch<ElectricityBill>(`/api/v1/bills/${bill.id}`, fields)
         : apiPost<ElectricityBill>("/api/v1/bills", {
             ...fields,
-            customerId: customer?.id,
-            billingMonth: Number(data.get("month")),
-            billingYear: Number(data.get("year")),
-            issueDate,
+            customerId: data.customerId,
+            billingMonth: Number(data.month),
+            billingYear: Number(data.year),
+            issueDate: data.issueDate,
           });
     },
     onSuccess: (saved) => {
@@ -172,53 +268,40 @@ export function BillForm({
     },
   });
   const fields = [
-    {
-      label: "Previous meter reading (kWh)",
-      value: previous,
-      setValue: setPrevious,
-      pattern: readingPattern,
-      required: true,
-    },
-    {
-      label: "Current meter reading (kWh)",
-      value: current,
-      setValue: setCurrent,
-      pattern: readingPattern,
-      required: true,
-    },
-    {
-      label: "Additional charges",
-      value: charges,
-      setValue: setCharges,
-      pattern: chargesPattern,
-      required: false,
-    },
-  ];
+    { label: "Previous meter reading (kWh)", name: "previousMeterReading" },
+    { label: "Current meter reading (kWh)", name: "currentMeterReading" },
+    { label: "Additional charges", name: "additionalCharges" },
+  ] as const;
   return (
     <form
-      ref={formRef}
       className="max-w-3xl rounded-[14px] bg-white p-5 sm:p-7"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (
-          !save.isPending &&
-          !preview.error &&
-          (bill || (customer && selectedTariff))
-        )
-          save.mutate(new FormData(event.currentTarget));
-      }}
+      onSubmit={form.handleSubmit((values) => {
+        if (!save.isPending && !preview.error && (bill || selectedTariff))
+          save.mutate(values);
+      })}
+      noValidate
     >
       <div className="grid gap-5 sm:grid-cols-2">
         {!bill && (
           <>
-            <CustomerPicker customer={customer} onSelect={setCustomer} />
+            <Controller
+              control={form.control}
+              name="customerId"
+              render={({ field }) => (
+                <CustomerPicker value={field.value} onSelect={field.onChange} />
+              )}
+            />
+            {form.formState.errors.customerId && (
+              <p className="text-sm text-[#8d302a]">
+                {form.formState.errors.customerId.message}
+              </p>
+            )}
             <label className="block text-sm font-medium">
               Billing month
               <select
-                name="month"
-                required
-                defaultValue=""
+                {...form.register("month")}
                 className={fieldClass}
+                aria-invalid={!!form.formState.errors.month}
               >
                 <option value="">Select a month</option>
                 {Array.from({ length: 12 }, (_, index) => index + 1).map(
@@ -229,31 +312,44 @@ export function BillForm({
                   ),
                 )}
               </select>
+              {form.formState.errors.month && (
+                <span className="block text-xs text-[#8d302a]">
+                  {form.formState.errors.month.message}
+                </span>
+              )}
             </label>
             <label className="block text-sm font-medium">
               Billing year
               <input
-                name="year"
+                {...form.register("year")}
                 type="number"
-                required
                 min={2000}
                 max={9999}
                 className={fieldClass}
+                aria-invalid={!!form.formState.errors.year}
               />
+              {form.formState.errors.year && (
+                <span className="block text-xs text-[#8d302a]">
+                  {form.formState.errors.year.message}
+                </span>
+              )}
             </label>
           </>
         )}
-        {fields.map(({ label, value, setValue, required, pattern }) => (
+        {fields.map(({ label, name }) => (
           <label key={label} className="block text-sm font-medium">
             {label}
             <input
+              {...form.register(name)}
               className={fieldClass}
               inputMode="decimal"
-              value={value}
-              onChange={(event) => setValue(event.target.value)}
-              required={required}
-              pattern={pattern}
+              aria-invalid={!!form.formState.errors[name]}
             />
+            {form.formState.errors[name] && (
+              <span className="block text-xs text-[#8d302a]">
+                {form.formState.errors[name]?.message}
+              </span>
+            )}
           </label>
         ))}
         <div className="sm:col-span-2">
@@ -261,9 +357,8 @@ export function BillForm({
             Electricity tariff
             <select
               className={fieldClass}
-              value={tariffId}
-              required={!bill}
-              onChange={(event) => setTariffId(event.target.value)}
+              {...form.register("tariffId")}
+              aria-invalid={!!form.formState.errors.tariffId}
             >
               <option value="">
                 {bill
@@ -276,6 +371,11 @@ export function BillForm({
                 </option>
               ))}
             </select>
+            {form.formState.errors.tariffId && (
+              <span className="block text-xs text-[#8d302a]">
+                {form.formState.errors.tariffId.message}
+              </span>
+            )}
           </label>
           {tariffs.isPending && (
             <output className="mt-2 block text-sm text-[#647980]">
@@ -305,24 +405,31 @@ export function BillForm({
             Issue date
             <input
               type="date"
-              name="issueDate"
+              {...form.register("issueDate")}
               className={fieldClass}
-              required
-              value={issueDate}
-              onChange={(event) => setIssueDate(event.target.value)}
+              aria-invalid={!!form.formState.errors.issueDate}
             />
+            {form.formState.errors.issueDate && (
+              <span className="block text-xs text-[#8d302a]">
+                {form.formState.errors.issueDate.message}
+              </span>
+            )}
           </label>
         )}
         <label className="block text-sm font-medium">
           Due date
           <input
             type="date"
-            name="dueDate"
+            {...form.register("dueDate")}
             className={fieldClass}
-            required
             min={issueDate || undefined}
-            defaultValue={bill?.dueDate.slice(0, 10)}
+            aria-invalid={!!form.formState.errors.dueDate}
           />
+          {form.formState.errors.dueDate && (
+            <span className="block text-xs text-[#8d302a]">
+              {form.formState.errors.dueDate.message}
+            </span>
+          )}
         </label>
       </div>
       <output className="mt-6 grid gap-4 rounded-xl bg-[#edf3f0] p-4 sm:grid-cols-2">
@@ -356,10 +463,11 @@ export function BillForm({
           disabled={
             save.isPending ||
             !!preview.error ||
-            (!bill && (!customer || !selectedTariff))
+            (!bill && (!customerId || !selectedTariff))
           }
           className="bg-[#147f73] px-4 text-white hover:bg-[#116a61]"
         >
+          {save.isPending && <LoadingIcon />}
           {save.isPending ? "Saving…" : bill ? "Save changes" : "Generate Bill"}
         </Button>
         <Button

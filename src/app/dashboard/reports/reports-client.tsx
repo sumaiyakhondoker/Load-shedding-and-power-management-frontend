@@ -1,9 +1,12 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { Button } from "@/components/ui/button";
@@ -17,6 +20,14 @@ const statuses: OutageStatus[] = [
   "RESOLVED",
   "REJECTED",
 ];
+const filterSchema = z.object({
+  search: z.string().trim().max(100, "Search must be 100 characters or fewer."),
+  status: z.union([
+    z.enum(statuses as [OutageStatus, ...OutageStatus[]]),
+    z.literal(""),
+  ]),
+});
+type FilterValues = z.infer<typeof filterSchema>;
 const dateFormatter = new Intl.DateTimeFormat("en-BD", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -31,8 +42,10 @@ function ReportsContent() {
   const rawStatus = searchParams.get("status");
   const status = statuses.find((value) => value === rawStatus);
   const search = (searchParams.get("search") ?? "").slice(0, 100);
-  const [searchDraft, setSearchDraft] = useState(search);
-  useEffect(() => setSearchDraft(search), [search]);
+  const filterForm = useForm<FilterValues>({
+    resolver: zodResolver(filterSchema),
+    values: { search, status: status ?? "" },
+  });
   const reportsQuery = useQuery({
     queryKey: ["outage-reports", page, search, status],
     queryFn: ({ signal }) =>
@@ -77,10 +90,10 @@ function ReportsContent() {
           <div className="mb-5 flex flex-col gap-3 sm:flex-row">
             <form
               className="flex flex-1 gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                updateFilters({ search: searchDraft.trim(), page: null });
-              }}
+              onSubmit={filterForm.handleSubmit(({ search }) =>
+                updateFilters({ search, page: null }),
+              )}
+              noValidate
             >
               <label htmlFor="report-search" className="sr-only">
                 Search reports
@@ -88,12 +101,16 @@ function ReportsContent() {
               <input
                 id="report-search"
                 type="search"
-                maxLength={100}
-                value={searchDraft}
-                onChange={(event) => setSearchDraft(event.target.value)}
+                {...filterForm.register("search")}
+                aria-invalid={!!filterForm.formState.errors.search}
                 placeholder="Search title or description"
                 className="h-11 min-w-0 flex-1 rounded-xl border border-[#dde8e4] bg-white px-4 text-sm outline-none focus:border-[#147f73]"
               />
+              {filterForm.formState.errors.search && (
+                <span className="text-xs text-[#8d302a]">
+                  {filterForm.formState.errors.search.message}
+                </span>
+              )}
               <Button
                 type="submit"
                 className="h-11 bg-[#147f73] px-5 text-white hover:bg-[#106c62]"
@@ -106,10 +123,10 @@ function ReportsContent() {
             </label>
             <select
               id="report-status"
-              value={status ?? ""}
-              onChange={(event) =>
-                updateFilters({ status: event.target.value, page: null })
-              }
+              {...filterForm.register("status", {
+                onChange: (event) =>
+                  updateFilters({ status: event.target.value, page: null }),
+              })}
               className="h-11 rounded-xl border border-[#dde8e4] bg-white px-4 text-sm sm:w-48"
             >
               <option value="">All statuses</option>

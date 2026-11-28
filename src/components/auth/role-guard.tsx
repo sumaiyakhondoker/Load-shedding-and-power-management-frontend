@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
+import { SessionLoading } from "@/components/auth/session-loading";
 import { useSession } from "@/components/auth/session-provider";
 import { getRoleHome } from "@/lib/auth";
 import type { UserRole } from "@/lib/types";
@@ -18,7 +19,8 @@ export function RoleGuard({
 
   useEffect(() => {
     if (status === "unauthenticated") {
-      router.replace("/login");
+      const next = `${window.location.pathname}${window.location.search}`;
+      router.replace(`/login?next=${encodeURIComponent(next)}`);
       return;
     }
 
@@ -54,13 +56,15 @@ export function RoleGuard({
     !allowedRoles.includes(user.role)
   ) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f4f7f5] text-sm text-[#647980]">
-        <output>
-          {status === "unauthenticated"
+      <SessionLoading
+        message={
+          status === "unauthenticated"
             ? "Redirecting to sign in…"
-            : "Checking your session…"}
-        </output>
-      </main>
+            : status === "loading"
+              ? "Checking your session…"
+              : "Opening your workspace…"
+        }
+      />
     );
   }
 

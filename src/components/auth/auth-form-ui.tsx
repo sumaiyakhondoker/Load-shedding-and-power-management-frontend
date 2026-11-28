@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { LoadingIcon } from "@/components/ui/loading-icon";
 import type {
   AuthModeSwitchProps,
   AuthPanelHeadingProps,
@@ -35,6 +36,7 @@ export function AuthSubmitButton({
       disabled={disabled}
       className="h-[53px] w-full rounded-[14px] bg-[#147f73] text-[15px] font-bold text-white hover:bg-[#106c62]"
     >
+      {pending && <LoadingIcon />}
       {pending ? pendingLabel : label}
     </Button>
   );

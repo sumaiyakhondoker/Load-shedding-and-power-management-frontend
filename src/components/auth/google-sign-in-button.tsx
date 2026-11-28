@@ -2,6 +2,7 @@
 
 import Script from "next/script";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LoadingIcon } from "@/components/ui/loading-icon";
 import type { GoogleSignInButtonProps } from "@/lib/types";
 
 const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
@@ -84,7 +85,8 @@ export function GoogleSignInButton({
         className={`mt-4 flex min-h-11 w-full justify-center ${disabled || state !== "ready" ? "pointer-events-none opacity-60" : ""}`}
       />
       {state === "loading" && (
-        <output className="mt-2 block text-center text-xs text-[#647980]">
+        <output className="mt-2 flex items-center justify-center gap-2 text-center text-xs text-[#647980]">
+          <LoadingIcon />
           Loading Google sign-in…
         </output>
       )}

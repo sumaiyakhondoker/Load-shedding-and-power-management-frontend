@@ -1,154 +1,149 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useCallback, useEffect } from "react";
 import { ApiError, apiGet, apiPost, setAccessToken } from "@/lib/api-client";
 import { parseAuthUser } from "@/lib/auth";
+import { setProxySessionHint } from "@/lib/proxy-session";
+import { useSessionStore } from "@/lib/session-store";
 import type { AuthSession, AuthUser } from "@/lib/types";
 
-export type SessionStatus =
-  | "loading"
-  | "authenticated"
-  | "unauthenticated"
-  | "error";
+let sessionEpoch = 0;
 
-type SessionContextValue = {
-  status: SessionStatus;
-  user: AuthUser | null;
-  error: string | null;
-  establishSession: (session: AuthSession) => Promise<AuthUser | null>;
-  logout: () => Promise<void>;
-  restoreSession: () => Promise<void>;
-};
+function clearSession(queryClient: QueryClient) {
+  sessionEpoch += 1;
+  setAccessToken(null);
+  setProxySessionHint("signed-out");
+  useSessionStore.setState({
+    status: "unauthenticated",
+    user: null,
+    error: null,
+  });
+  queryClient.clear();
+}
 
-const SessionContext = createContext<SessionContextValue | null>(null);
+async function restoreSession(queryClient: QueryClient) {
+  const epoch = sessionEpoch;
+  useSessionStore.setState({ status: "loading", error: null });
+  try {
+    const currentUser = await apiGet<unknown>("/api/v1/users/me");
+    if (sessionEpoch !== epoch) return;
+    const user = parseAuthUser(currentUser);
+    setProxySessionHint(user.role);
+    useSessionStore.setState({
+      user,
+      status: "authenticated",
+    });
+  } catch (error) {
+    if (sessionEpoch !== epoch) return;
+    if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+      clearSession(queryClient);
+      return;
+    }
 
-export function SessionProvider({ children }: { children: ReactNode }) {
-  const queryClient = useQueryClient();
-  const [status, setStatus] = useState<SessionStatus>("loading");
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const sessionEpoch = useRef(0);
-
-  const clearSession = useCallback(() => {
-    sessionEpoch.current += 1;
-    setAccessToken(null);
-    setUser(null);
-    setError(null);
-    setStatus("unauthenticated");
-    queryClient.clear();
-  }, [queryClient]);
-
-  const restoreSession = useCallback(async () => {
-    const epoch = sessionEpoch.current;
-    setStatus("loading");
-    setError(null);
-    try {
-      const currentUser = await apiGet<unknown>("/api/v1/users/me");
-      if (sessionEpoch.current !== epoch) return;
-      setUser(parseAuthUser(currentUser));
-      setStatus("authenticated");
-    } catch (error) {
-      if (sessionEpoch.current !== epoch) return;
-      if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
-        clearSession();
-        return;
-      }
-
-      setError(
+    useSessionStore.setState({
+      error:
         error instanceof Error
           ? error.message
           : "The session service returned an unexpected error.",
-      );
-      setStatus("error");
-    }
-  }, [clearSession]);
-
-  const establishSession = useCallback(
-    async (session: AuthSession) => {
-      const epoch = ++sessionEpoch.current;
-      queryClient.clear();
-      setAccessToken(session.accessToken);
-      setUser(null);
-      setError(null);
-      setStatus("loading");
-
-      try {
-        const currentUser = parseAuthUser(
-          await apiGet<unknown>("/api/v1/users/me"),
-        );
-        if (sessionEpoch.current !== epoch) return null;
-        setUser(currentUser);
-        setStatus("authenticated");
-        return currentUser;
-      } catch (restoreError) {
-        if (sessionEpoch.current !== epoch) return null;
-        if (
-          restoreError instanceof ApiError &&
-          [401, 403, 404].includes(restoreError.status)
-        ) {
-          clearSession();
-          return null;
-        }
-
-        setAccessToken(null);
-        setUser(null);
-        queryClient.clear();
-        setError(
-          restoreError instanceof Error
-            ? restoreError.message
-            : "The profile service returned an unexpected error.",
-        );
-        setStatus("error");
-        return null;
-      }
-    },
-    [clearSession, queryClient],
-  );
-
-  const logout = useCallback(async () => {
-    clearSession();
-    await apiPost<unknown>("/api/v1/auth/logout", undefined, {
-      authenticated: false,
-      retryOnUnauthorized: false,
+      status: "error",
     });
-  }, [clearSession]);
+  }
+}
+
+async function establishSession(
+  queryClient: QueryClient,
+  session: AuthSession,
+): Promise<AuthUser | null> {
+  const epoch = ++sessionEpoch;
+  queryClient.clear();
+  setAccessToken(session.accessToken);
+  useSessionStore.setState({
+    user: null,
+    error: null,
+    status: "loading",
+  });
+
+  try {
+    const currentUser = parseAuthUser(
+      await apiGet<unknown>("/api/v1/users/me"),
+    );
+    if (sessionEpoch !== epoch) return null;
+    setProxySessionHint(currentUser.role);
+    useSessionStore.setState({
+      user: currentUser,
+      status: "authenticated",
+    });
+    return currentUser;
+  } catch (restoreError) {
+    if (sessionEpoch !== epoch) return null;
+    if (
+      restoreError instanceof ApiError &&
+      [401, 403, 404].includes(restoreError.status)
+    ) {
+      clearSession(queryClient);
+      return null;
+    }
+
+    setAccessToken(null);
+    queryClient.clear();
+    useSessionStore.setState({
+      user: null,
+      error:
+        restoreError instanceof Error
+          ? restoreError.message
+          : "The profile service returned an unexpected error.",
+      status: "error",
+    });
+    return null;
+  }
+}
+
+async function logout(queryClient: QueryClient) {
+  clearSession(queryClient);
+  await apiPost<unknown>("/api/v1/auth/logout", undefined, {
+    authenticated: false,
+    retryOnUnauthorized: false,
+  });
+}
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
 
   useEffect(() => {
-    const handleSessionExpired = () => clearSession();
+    const handleSessionExpired = () => clearSession(queryClient);
     window.addEventListener("gridline:session-expired", handleSessionExpired);
-    void restoreSession();
+    void restoreSession(queryClient);
     return () => {
       window.removeEventListener(
         "gridline:session-expired",
         handleSessionExpired,
       );
     };
-  }, [clearSession, restoreSession]);
+  }, [queryClient]);
 
-  const value = useMemo(
-    () => ({ status, user, error, establishSession, logout, restoreSession }),
-    [status, user, error, establishSession, logout, restoreSession],
-  );
-
-  return (
-    <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
-  );
+  return children;
 }
 
 export function useSession() {
-  const session = useContext(SessionContext);
-  if (!session) {
-    throw new Error("useSession must be used within a SessionProvider.");
-  }
-  return session;
+  const queryClient = useQueryClient();
+  const status = useSessionStore((state) => state.status);
+  const user = useSessionStore((state) => state.user);
+  const error = useSessionStore((state) => state.error);
+
+  const restore = useCallback(() => restoreSession(queryClient), [queryClient]);
+  const establish = useCallback(
+    (session: AuthSession) => establishSession(queryClient, session),
+    [queryClient],
+  );
+  const signOut = useCallback(() => logout(queryClient), [queryClient]);
+
+  return {
+    status,
+    user,
+    error,
+    restoreSession: restore,
+    establishSession: establish,
+    logout: signOut,
+  };
 }

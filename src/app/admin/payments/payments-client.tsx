@@ -1,8 +1,11 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { Button } from "@/components/ui/button";
 import { apiGet } from "@/lib/api-client";
@@ -12,6 +15,9 @@ import type { Payment } from "@/lib/types";
 const dateFormat = new Intl.DateTimeFormat("en-BD", {
   dateStyle: "medium",
   timeStyle: "short",
+});
+const filterSchema = z.object({
+  status: z.union([z.enum(paymentStatuses), z.literal("")]),
 });
 
 function AdminPaymentsContent() {
@@ -25,6 +31,10 @@ function AdminPaymentsContent() {
   const status = paymentStatuses.find(
     (value) => value === params.get("status"),
   );
+  const filterForm = useForm<z.infer<typeof filterSchema>>({
+    resolver: zodResolver(filterSchema),
+    values: { status: status ?? "" },
+  });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const paymentsQuery = useQuery({
     queryKey: ["payments", "admin", page, status, billId],
@@ -65,10 +75,10 @@ function AdminPaymentsContent() {
         <label className="mt-6 block w-fit text-sm font-medium">
           Status
           <select
-            value={status ?? ""}
-            onChange={(event) =>
-              navigate({ status: event.target.value, page: null })
-            }
+            {...filterForm.register("status", {
+              onChange: (event) =>
+                navigate({ status: event.target.value, page: null }),
+            })}
             className="mt-1 block h-11 rounded-xl border border-[#dde8e4] bg-white px-4"
           >
             <option value="">All statuses</option>

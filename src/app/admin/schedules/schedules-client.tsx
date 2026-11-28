@@ -21,6 +21,13 @@ const statuses: ScheduleStatus[] = [
   "COMPLETED",
   "CANCELLED",
 ];
+const filterSchema = z.object({
+  areaId: z.string(),
+  status: z.union([
+    z.enum(statuses as [ScheduleStatus, ...ScheduleStatus[]]),
+    z.literal(""),
+  ]),
+});
 const nextStatuses: Record<ScheduleStatus, ScheduleStatus[]> = {
   DRAFT: ["PUBLISHED", "CANCELLED"],
   PUBLISHED: ["IN_PROGRESS", "COMPLETED", "CANCELLED"],
@@ -61,6 +68,10 @@ function SchedulesContent() {
   const rawStatus = params.get("status");
   const status = statuses.find((value) => value === rawStatus);
   const areaId = params.get("areaId") ?? "";
+  const filterForm = useForm<z.infer<typeof filterSchema>>({
+    resolver: zodResolver(filterSchema),
+    values: { areaId, status: status ?? "" },
+  });
   const [editing, setEditing] = useState<Schedule | null>(null);
   const [pendingTransition, setPendingTransition] = useState<{
     schedule: Schedule;
@@ -152,10 +163,10 @@ function SchedulesContent() {
           <label className="text-sm">
             Area
             <select
-              value={areaId}
-              onChange={(event) =>
-                navigate({ areaId: event.target.value, page: null })
-              }
+              {...filterForm.register("areaId", {
+                onChange: (event) =>
+                  navigate({ areaId: event.target.value, page: null }),
+              })}
               className={`${inputClass} min-w-48`}
             >
               <option value="">All areas</option>
@@ -169,10 +180,10 @@ function SchedulesContent() {
           <label className="text-sm">
             Status
             <select
-              value={status ?? ""}
-              onChange={(event) =>
-                navigate({ status: event.target.value, page: null })
-              }
+              {...filterForm.register("status", {
+                onChange: (event) =>
+                  navigate({ status: event.target.value, page: null }),
+              })}
               className={`${inputClass} min-w-48`}
             >
               <option value="">All statuses</option>

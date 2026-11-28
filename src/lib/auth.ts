@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { apiPost } from "@/lib/api-client";
+
+export { getRoleHome } from "@/lib/auth-routes";
+
 import type {
   AuthRequest,
   AuthSession,
@@ -69,15 +72,4 @@ export async function submitAuthRequest(
     retryOnUnauthorized: false,
   });
   return authDataSchema.parse(data);
-}
-
-export function getRoleHome(role: UserRole) {
-  switch (role) {
-    case "ADMIN":
-      return "/admin";
-    case "TECHNICIAN":
-      return "/technician";
-    case "CUSTOMER":
-      return "/dashboard";
-  }
 }

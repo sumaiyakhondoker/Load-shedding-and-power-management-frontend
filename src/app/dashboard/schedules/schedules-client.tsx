@@ -1,9 +1,11 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
@@ -19,13 +21,19 @@ const scheduleStatuses: ScheduleStatus[] = [
 ];
 const scheduleDateRanges = ["7", "30", "all"] as const;
 type ScheduleDateRange = (typeof scheduleDateRanges)[number];
+const filterSchema = z.object({
+  search: z.string().max(100, "Search must be 100 characters or fewer."),
+  areaId: z.string(),
+  dateRange: z.enum(scheduleDateRanges),
+  status: z.union([
+    z.enum(scheduleStatuses as [ScheduleStatus, ...ScheduleStatus[]]),
+    z.literal(""),
+  ]),
+});
+type FilterValues = z.infer<typeof filterSchema>;
 
 function isScheduleStatus(value: string | null): value is ScheduleStatus {
   return value !== null && scheduleStatuses.some((status) => status === value);
-}
-
-function isDateRange(value: string): value is ScheduleDateRange {
-  return scheduleDateRanges.some((range) => range === value);
 }
 
 function formatStatus(status: ScheduleStatus) {
@@ -76,8 +84,6 @@ function SchedulesContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [search, setSearch] = useState("");
-  const [dateRange, setDateRange] = useState<ScheduleDateRange>("7");
   const [today, setToday] = useState<string | null>(null);
 
   useEffect(() => {
@@ -95,6 +101,25 @@ function SchedulesContent() {
   const statusValue = searchParams.get("status");
   const status = isScheduleStatus(statusValue) ? statusValue : undefined;
   const urlQuery = searchParams.toString();
+  const filterForm = useForm<FilterValues>({
+    resolver: zodResolver(filterSchema),
+    defaultValues: {
+      search: "",
+      areaId: areaId ?? "",
+      dateRange: "7",
+      status: status ?? "",
+    },
+    mode: "onChange",
+  });
+  const { setValue } = filterForm;
+  useEffect(() => {
+    setValue("areaId", areaId ?? "");
+    setValue("status", status ?? "");
+  }, [areaId, status, setValue]);
+  const [search, dateRange] = useWatch({
+    control: filterForm.control,
+    name: ["search", "dateRange"],
+  });
 
   const areasQuery = useQuery({
     queryKey: ["areas", "all"],
@@ -195,26 +220,31 @@ function SchedulesContent() {
               <span className="sr-only">Search schedules on this page</span>
               <input
                 type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                {...filterForm.register("search")}
+                aria-invalid={!!filterForm.formState.errors.search}
                 placeholder="Search this page by area or title"
                 className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-[#17303b] outline-none placeholder:text-[#8b9b9b]"
               />
             </label>
+            {filterForm.formState.errors.search && (
+              <p className="text-xs text-[#8d302a]">
+                {filterForm.formState.errors.search.message}
+              </p>
+            )}
 
             <label className="sr-only" htmlFor="schedule-area">
               Filter by area
             </label>
             <select
               id="schedule-area"
-              value={areaId ?? ""}
-              onChange={(event) =>
-                updateUrl({
-                  areaId: event.currentTarget.value || undefined,
-                  clearArea: !event.currentTarget.value,
-                  page: 1,
-                })
-              }
+              {...filterForm.register("areaId", {
+                onChange: (event) =>
+                  updateUrl({
+                    areaId: event.target.value || undefined,
+                    clearArea: !event.target.value,
+                    page: 1,
+                  }),
+              })}
               disabled={areasQuery.isPending || areasQuery.isError}
               className="h-[46px] min-w-0 rounded-[10px] border border-[#dde8e4] bg-white px-4 text-[13px] font-medium text-[#314c52] outline-none focus-visible:border-[#147f73] disabled:opacity-60 sm:w-[170px]"
             >
@@ -234,12 +264,7 @@ function SchedulesContent() {
             </label>
             <select
               id="schedule-date-range"
-              value={dateRange}
-              onChange={(event) => {
-                if (isDateRange(event.currentTarget.value)) {
-                  setDateRange(event.currentTarget.value);
-                }
-              }}
+              {...filterForm.register("dateRange")}
               className="h-[46px] rounded-[10px] border border-[#dde8e4] bg-white px-4 text-[13px] font-medium text-[#314c52] outline-none focus-visible:border-[#147f73] sm:w-[155px]"
             >
               <option value="7">Next 7 days</option>
@@ -252,15 +277,16 @@ function SchedulesContent() {
             </label>
             <select
               id="schedule-status"
-              value={status ?? ""}
-              onChange={(event) => {
-                const value = event.currentTarget.value;
-                updateUrl({
-                  status: isScheduleStatus(value) ? value : undefined,
-                  clearStatus: !isScheduleStatus(value),
-                  page: 1,
-                });
-              }}
+              {...filterForm.register("status", {
+                onChange: (event) => {
+                  const value = event.target.value;
+                  updateUrl({
+                    status: isScheduleStatus(value) ? value : undefined,
+                    clearStatus: !isScheduleStatus(value),
+                    page: 1,
+                  });
+                },
+              })}
               className="h-[46px] rounded-[10px] border border-[#dde8e4] bg-white px-4 text-[13px] font-medium text-[#314c52] outline-none focus-visible:border-[#147f73] sm:w-[160px]"
             >
               <option value="">All statuses</option>

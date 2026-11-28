@@ -13,8 +13,10 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 import { useNavigationStore } from "@/lib/navigation-store";
-import type { DashboardSidebarProps } from "@/lib/types";
+import type { DashboardSection, DashboardSidebarProps } from "@/lib/types";
 
 const navigation = [
   {
@@ -61,9 +63,35 @@ const navigation = [
   },
 ];
 
+function sectionFromPath(pathname: string): DashboardSection | null {
+  if (pathname === "/dashboard") return "overview";
+  if (pathname === "/dashboard/reports/new") return "report";
+  if (pathname.startsWith("/dashboard/reports")) return "reports";
+  if (pathname.startsWith("/dashboard/schedules")) return "schedules";
+  if (pathname.startsWith("/dashboard/bills")) return "bills";
+  if (pathname.startsWith("/dashboard/payments")) return "payments";
+  if (pathname.startsWith("/dashboard/profile")) return "profile";
+  return null;
+}
+
+function SidebarForPath({ fallbackItem }: { fallbackItem: DashboardSection }) {
+  const pathname = usePathname();
+  return (
+    <SidebarContent activeItem={sectionFromPath(pathname) ?? fallbackItem} />
+  );
+}
+
 export function DashboardSidebar({
   activeItem = "overview",
 }: DashboardSidebarProps) {
+  return (
+    <Suspense fallback={<SidebarContent activeItem={activeItem} />}>
+      <SidebarForPath fallbackItem={activeItem} />
+    </Suspense>
+  );
+}
+
+function SidebarContent({ activeItem }: { activeItem: DashboardSection }) {
   const menuOpen = useNavigationStore((state) => state.mobileNavigationOpen);
   const toggleMenu = useNavigationStore(
     (state) => state.toggleMobileNavigation,

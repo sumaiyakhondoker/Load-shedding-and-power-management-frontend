@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { BillingError } from "@/components/billing/billing-ui";
 import { Button } from "@/components/ui/button";
+import { LoadingIcon } from "@/components/ui/loading-icon";
 import type { BillDetails } from "@/lib/billing";
 import {
   clearCheckoutAttempt,
@@ -57,6 +58,7 @@ export function PayBill({
           onClick={() => checkout.mutate()}
           className="bg-[#147f73] px-4 text-white hover:bg-[#116a61]"
         >
+          {(checkout.isPending || checkout.isSuccess) && <LoadingIcon />}
           {checkout.isPending || checkout.isSuccess
             ? "Opening Stripe Checkout…"
             : pending

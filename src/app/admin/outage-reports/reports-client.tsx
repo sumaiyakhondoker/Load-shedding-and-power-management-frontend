@@ -1,9 +1,12 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
+import { z } from "zod";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { Button } from "@/components/ui/button";
 import { apiGet, apiPatch } from "@/lib/api-client";
@@ -28,6 +31,23 @@ const statuses: OutageStatus[] = [
   "REJECTED",
 ];
 const priorities: OutagePriority[] = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
+const filterSchema = z.object({
+  search: z.string().trim().max(100, "Search must be 100 characters or fewer."),
+  status: z.union([
+    z.enum(statuses as [OutageStatus, ...OutageStatus[]]),
+    z.literal(""),
+  ]),
+  priority: z.union([
+    z.enum(priorities as [OutagePriority, ...OutagePriority[]]),
+    z.literal(""),
+  ]),
+  areaId: z.string(),
+});
+const assignSchema = z.object({
+  technicianId: z.uuid("Select a technician."),
+});
+type FilterValues = z.infer<typeof filterSchema>;
+type AssignValues = z.infer<typeof assignSchema>;
 const dateFormat = new Intl.DateTimeFormat("en-BD", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -58,15 +78,24 @@ function ReportsContent() {
       ? pageValue
       : 1;
   const search = (params.get("search") ?? "").slice(0, 100);
-  const [searchDraft, setSearchDraft] = useState(search);
-  useEffect(() => setSearchDraft(search), [search]);
   const status = statuses.find((value) => value === params.get("status"));
   const priority = priorities.find((value) => value === params.get("priority"));
   const areaId = params.get("areaId") ?? "";
+  const filterForm = useForm<FilterValues>({
+    resolver: zodResolver(filterSchema),
+    values: { search, status: status ?? "", priority: priority ?? "", areaId },
+  });
   const [assigning, setAssigning] = useState<OutageReport | null>(null);
   const [rejecting, setRejecting] = useState<OutageReport | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [technicianId, setTechnicianId] = useState("");
+  const assignForm = useForm<AssignValues>({
+    resolver: zodResolver(assignSchema),
+    values: { technicianId: assigning?.assignedTechnicianId ?? "" },
+  });
+  const technicianId = useWatch({
+    control: assignForm.control,
+    name: "technicianId",
+  });
   const queryClient = useQueryClient();
   const reportsQuery = useQuery({
     queryKey: [
@@ -113,14 +142,13 @@ function ReportsContent() {
     router.push(`${pathname}?${next}`);
   }
   const assign = useMutation({
-    mutationFn: () =>
+    mutationFn: ({ technicianId }: AssignValues) =>
       apiPatch<OutageReport>(`/api/v1/outage-reports/${assigning?.id}/assign`, {
         technicianId,
       }),
     onSuccess: () => {
       toast.success("Technician assigned");
       setAssigning(null);
-      setTechnicianId("");
       void queryClient.invalidateQueries();
     },
     onError: (error) => toast.error(error.message),
@@ -154,27 +182,31 @@ function ReportsContent() {
           <form
             id="report-search-form"
             className="flex items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              navigate({ search: searchDraft.trim(), page: null });
-            }}
+            onSubmit={filterForm.handleSubmit(({ search }) =>
+              navigate({ search, page: null }),
+            )}
+            noValidate
           >
             <input
               type="search"
-              maxLength={100}
+              {...filterForm.register("search")}
               aria-label="Search report title or description"
-              value={searchDraft}
-              onChange={(event) => setSearchDraft(event.target.value)}
+              aria-invalid={!!filterForm.formState.errors.search}
               className="h-11 rounded-xl border border-[#dde8e4] bg-white px-4"
               placeholder="Search reports"
             />
+            {filterForm.formState.errors.search && (
+              <span className="text-xs text-[#8d302a]">
+                {filterForm.formState.errors.search.message}
+              </span>
+            )}
           </form>
           <select
             aria-label="Filter report status"
-            value={status ?? ""}
-            onChange={(event) =>
-              navigate({ status: event.target.value, page: null })
-            }
+            {...filterForm.register("status", {
+              onChange: (event) =>
+                navigate({ status: event.target.value, page: null }),
+            })}
             className="h-11 rounded-xl border border-[#dde8e4] bg-white px-4"
           >
             <option value="">All statuses</option>
@@ -186,10 +218,10 @@ function ReportsContent() {
           </select>
           <select
             aria-label="Filter report priority"
-            value={priority ?? ""}
-            onChange={(event) =>
-              navigate({ priority: event.target.value, page: null })
-            }
+            {...filterForm.register("priority", {
+              onChange: (event) =>
+                navigate({ priority: event.target.value, page: null }),
+            })}
             className="h-11 rounded-xl border border-[#dde8e4] bg-white px-4"
           >
             <option value="">All priorities</option>
@@ -201,10 +233,10 @@ function ReportsContent() {
           </select>
           <select
             aria-label="Filter report area"
-            value={areaId}
-            onChange={(event) =>
-              navigate({ areaId: event.target.value, page: null })
-            }
+            {...filterForm.register("areaId", {
+              onChange: (event) =>
+                navigate({ areaId: event.target.value, page: null }),
+            })}
             className="h-11 rounded-xl border border-[#dde8e4] bg-white px-4"
           >
             <option value="">All areas</option>
@@ -295,7 +327,6 @@ function ReportsContent() {
                     variant="outline"
                     onClick={() => {
                       setAssigning(report);
-                      setTechnicianId(report.assignedTechnicianId ?? "");
                     }}
                   >
                     Assign
@@ -342,7 +373,13 @@ function ReportsContent() {
         )}
         {assigning && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <div className="w-full max-w-md rounded-2xl bg-white p-6">
+            <form
+              className="w-full max-w-md rounded-2xl bg-white p-6"
+              onSubmit={assignForm.handleSubmit((values) =>
+                assign.mutate(values),
+              )}
+              noValidate
+            >
               <h2 className="text-xl font-bold">Assign technician</h2>
               <p className="mt-2 text-sm text-[#647980]">{assigning.title}</p>
               {techniciansQuery.isPending ? (
@@ -361,8 +398,8 @@ function ReportsContent() {
               ) : (
                 <select
                   aria-label="Technician"
-                  value={technicianId}
-                  onChange={(event) => setTechnicianId(event.target.value)}
+                  {...assignForm.register("technicianId")}
+                  aria-invalid={!!assignForm.formState.errors.technicianId}
                   className="mt-5 h-11 w-full rounded-xl border border-[#dde8e4] px-3"
                 >
                   <option value="">Select technician</option>
@@ -373,6 +410,11 @@ function ReportsContent() {
                   ))}
                 </select>
               )}
+              {assignForm.formState.errors.technicianId && (
+                <p className="mt-2 text-sm text-[#8d302a]">
+                  {assignForm.formState.errors.technicianId.message}
+                </p>
+              )}
               {techniciansQuery.data?.length === 0 && (
                 <p className="mt-3 text-sm text-[#647980]">
                   No technicians are available.
@@ -380,16 +422,20 @@ function ReportsContent() {
               )}
               <div className="mt-6 flex gap-2">
                 <Button
+                  type="submit"
                   disabled={!technicianId || assign.isPending}
-                  onClick={() => assign.mutate()}
                 >
                   Assign
                 </Button>
-                <Button variant="outline" onClick={() => setAssigning(null)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setAssigning(null)}
+                >
                   Cancel
                 </Button>
               </div>
-            </div>
+            </form>
           </div>
         )}
         {rejecting && (
