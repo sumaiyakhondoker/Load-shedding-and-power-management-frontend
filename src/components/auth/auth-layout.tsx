@@ -1,3 +1,4 @@
+import { House } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { AuthLayoutProps } from "@/lib/types";
@@ -16,7 +17,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
             width={30}
             height={30}
           />
-          gridline
+          Gridline
         </Link>
         <div className="mt-14 lg:absolute lg:top-[272px] lg:left-16 lg:mt-0">
           <h1 className="text-[38px] leading-[1.18] font-bold tracking-[-0.05em] sm:text-[48px]">
@@ -38,7 +39,18 @@ export function AuthLayout({ children }: AuthLayoutProps) {
         className="px-7 pt-14 pb-16 sm:px-12 lg:px-12 lg:pt-[100px]"
         aria-labelledby="auth-title"
       >
-        <div className="mx-auto w-full max-w-[532px]">{children}</div>
+        <div className="mx-auto w-full max-w-[532px]">
+          <div className="mb-8 flex justify-end">
+            <Link
+              href="/"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#dde8e4] bg-white px-4 text-sm font-semibold text-[#147f73] hover:bg-[#edf5f1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#147f73]"
+            >
+              <House aria-hidden="true" className="size-4" />
+              Home
+            </Link>
+          </div>
+          {children}
+        </div>
       </section>
     </main>
   );

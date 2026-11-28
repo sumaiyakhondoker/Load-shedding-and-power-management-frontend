@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { RoleGuard } from "@/components/auth/role-guard";
 import { useSession } from "@/components/auth/session-provider";
 import {
@@ -12,11 +12,12 @@ import {
   billingLink,
 } from "@/components/billing/billing-ui";
 import { PublicHeader } from "@/components/public-header";
-import { apiGet } from "@/lib/api-client";
+import { apiGet, apiPost } from "@/lib/api-client";
 import { billingAmount } from "@/lib/billing";
 import {
   type CheckoutReference,
   clearCheckoutAttempt,
+  getCheckoutAttempt,
   getCheckoutReference,
 } from "@/lib/checkout";
 import type { Payment, UserRole } from "@/lib/types";
@@ -27,6 +28,8 @@ function PaymentReturnContent({ cancelled }: { cancelled: boolean }) {
   const { user } = useSession();
   const queryClient = useQueryClient();
   const sessionId = useSearchParams().get("session_id");
+  const reconciliationAttempted = useRef<string | null>(null);
+  const [verificationComplete, setVerificationComplete] = useState(false);
   const [reference, setReference] = useState<
     CheckoutReference | null | undefined
   >(undefined);
@@ -59,6 +62,41 @@ function PaymentReturnContent({ cancelled }: { cancelled: boolean }) {
   const status = verified ? payment?.status : undefined;
 
   useEffect(() => {
+    if (cancelled || status !== "PENDING" || !currentReference) return;
+    if (reconciliationAttempted.current === currentReference.paymentId) return;
+
+    const attempt = getCheckoutAttempt(
+      currentReference.userId,
+      currentReference.billId,
+    );
+    if (!attempt?.key || attempt.paymentId !== currentReference.paymentId) {
+      setVerificationComplete(true);
+      return;
+    }
+
+    reconciliationAttempted.current = currentReference.paymentId;
+    // Reuse the original idempotency key so the backend can check the existing
+    // Stripe session without creating a second payment attempt.
+    void (async () => {
+      try {
+        await apiPost(
+          "/api/v1/payments/initiate",
+          { billId: currentReference.billId },
+          {
+            headers: { "Idempotency-Key": attempt.key },
+            signal: AbortSignal.timeout(15000),
+          },
+        );
+      } catch {
+        // A completed session can return a conflict after the backend settles it.
+      } finally {
+        await paymentQuery.refetch();
+        setVerificationComplete(true);
+      }
+    })();
+  }, [cancelled, currentReference, paymentQuery, status]);
+
+  useEffect(() => {
     if (!currentReference || !status) return;
     if (status !== "PENDING") {
       clearCheckoutAttempt(
@@ -72,7 +110,9 @@ function PaymentReturnContent({ cancelled }: { cancelled: boolean }) {
   }, [currentReference, queryClient, status]);
 
   const loading =
-    reference === undefined || (matchesReturn && paymentQuery.isPending);
+    reference === undefined ||
+    (matchesReturn && paymentQuery.isPending) ||
+    (!cancelled && status === "PENDING" && !verificationComplete);
   let title = cancelled ? "Checkout ended" : "Payment status unavailable";
   let description = cancelled
     ? "You left Stripe Checkout. Open payment history to see your latest transactions."
@@ -123,7 +163,7 @@ function PaymentReturnContent({ cancelled }: { cancelled: boolean }) {
               />
             </div>
           )}
-          {verified && payment && (
+          {verified && payment && !loading && (
             <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-[#dde8e4] pt-5 text-sm">
               <span className="font-semibold">
                 {billingAmount(payment.amount, payment.currency)}

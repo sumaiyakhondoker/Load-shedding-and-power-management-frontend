@@ -83,7 +83,7 @@ export function DashboardSidebar({
             width={30}
             height={30}
           />
-          <span>gridline</span>
+          <span>Gridline</span>
         </Link>
         <button
           type="button"

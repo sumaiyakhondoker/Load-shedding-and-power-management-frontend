@@ -11,13 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  ApiError,
-  apiGet,
-  apiPost,
-  refreshAccessToken,
-  setAccessToken,
-} from "@/lib/api-client";
+import { ApiError, apiGet, apiPost, setAccessToken } from "@/lib/api-client";
 import { parseAuthUser } from "@/lib/auth";
 import type { AuthSession, AuthUser } from "@/lib/types";
 
@@ -59,7 +53,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setStatus("loading");
     setError(null);
     try {
-      await refreshAccessToken();
       const currentUser = await apiGet<unknown>("/api/v1/users/me");
       if (sessionEpoch.current !== epoch) return;
       setUser(parseAuthUser(currentUser));

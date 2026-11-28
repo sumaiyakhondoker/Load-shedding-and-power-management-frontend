@@ -3,6 +3,29 @@ import type { ApiFieldError, ApiResponse } from "@/lib/types";
 let accessToken: string | null = null;
 let accessTokenRevision = 0;
 let refreshPromise: Promise<string> | null = null;
+const accessTokenStorageKey = "gridline:access-token";
+
+function storedAccessToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage.getItem(accessTokenStorageKey);
+  } catch {
+    return null;
+  }
+}
+
+function persistAccessToken(token: string | null) {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) {
+      window.sessionStorage.setItem(accessTokenStorageKey, token);
+    } else {
+      window.sessionStorage.removeItem(accessTokenStorageKey);
+    }
+  } catch {
+    // Private browsing can disable storage; the cookie refresh flow still works.
+  }
+}
 
 export class ApiError extends Error {
   constructor(
@@ -17,12 +40,14 @@ export class ApiError extends Error {
 
 export function setAccessToken(token: string | null) {
   accessToken = token;
+  persistAccessToken(token);
   accessTokenRevision += 1;
   refreshPromise = null;
 }
 
 function setRefreshedAccessToken(token: string | null) {
   accessToken = token;
+  persistAccessToken(token);
   accessTokenRevision += 1;
 }
 
@@ -155,6 +180,9 @@ export async function apiRequest<T>(
   const authenticated = options.authenticated ?? true;
   const retryOnUnauthorized = options.retryOnUnauthorized ?? true;
 
+  if (authenticated && !accessToken) {
+    accessToken = storedAccessToken();
+  }
   if (authenticated && !accessToken) {
     await refreshAccessToken();
   }

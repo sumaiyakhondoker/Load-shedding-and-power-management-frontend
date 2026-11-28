@@ -1,8 +1,14 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
+import { useSession } from "@/components/auth/session-provider";
 import {
   BillingError,
   BillingPage,
@@ -11,6 +17,7 @@ import {
   billingLink,
   fieldClass,
 } from "@/components/billing/billing-ui";
+import { Button } from "@/components/ui/button";
 import { apiGet } from "@/lib/api-client";
 import {
   type BillList as BillListData,
@@ -18,9 +25,45 @@ import {
   billingDate,
   billingPeriod,
   billStatuses,
+  isPayable,
 } from "@/lib/billing";
+import { startBillCheckout } from "@/lib/checkout";
+
+function BillListPayButton({
+  billId,
+  userId,
+}: {
+  billId: string;
+  userId: string;
+}) {
+  const queryClient = useQueryClient();
+  const checkout = useMutation({
+    mutationFn: () => startBillCheckout(userId, billId),
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: ["bills"] });
+      void queryClient.invalidateQueries({ queryKey: ["payments"] });
+    },
+  });
+
+  return (
+    <div className="space-y-2">
+      <Button
+        type="button"
+        disabled={checkout.isPending || checkout.isSuccess}
+        onClick={() => checkout.mutate()}
+        className="h-10 rounded-xl bg-[#147f73] px-4 text-white hover:bg-[#116a61]"
+      >
+        {checkout.isPending || checkout.isSuccess
+          ? "Opening Checkout…"
+          : "Pay Bill"}
+      </Button>
+      {checkout.error && <BillingError message={checkout.error.message} />}
+    </div>
+  );
+}
 
 export function BillList({ admin }: { admin: boolean }) {
+  const { user } = useSession();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
@@ -132,6 +175,7 @@ export function BillList({ admin }: { admin: boolean }) {
                   "Amount",
                   "Due date",
                   "Status",
+                  ...(!admin ? ["Action"] : []),
                 ].map((heading) => (
                   <th className="px-2 py-3" key={heading} scope="col">
                     {heading}
@@ -170,6 +214,13 @@ export function BillList({ admin }: { admin: boolean }) {
                   <td className="px-2 py-4">
                     <BillStatusBadge status={bill.status} />
                   </td>
+                  {!admin && (
+                    <td className="px-2 py-4">
+                      {user && isPayable(bill) && (
+                        <BillListPayButton billId={bill.id} userId={user.id} />
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

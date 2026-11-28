@@ -150,9 +150,10 @@ function ReportsContent() {
         <p className="mt-2 text-sm text-[#647980]">
           Customer reported outages across the network.
         </p>
-        <div className="mt-6 flex flex-wrap gap-3">
+        <div className="mt-6 flex flex-wrap items-center gap-3">
           <form
-            className="flex gap-2"
+            id="report-search-form"
+            className="flex items-center gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               navigate({ search: searchDraft.trim(), page: null });
@@ -167,7 +168,6 @@ function ReportsContent() {
               className="h-11 rounded-xl border border-[#dde8e4] bg-white px-4"
               placeholder="Search reports"
             />
-            <Button type="submit">Search</Button>
           </form>
           <select
             aria-label="Filter report status"
@@ -214,6 +214,13 @@ function ReportsContent() {
               </option>
             ))}
           </select>
+          <Button
+            type="submit"
+            form="report-search-form"
+            className="h-11 rounded-xl px-4"
+          >
+            Search
+          </Button>
         </div>
         <section
           className="mt-5 rounded-[14px] bg-white p-5"

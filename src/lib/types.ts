@@ -128,6 +128,7 @@ export type DashboardHeaderProps = {
 export type DashboardSection =
   | "overview"
   | "schedules"
+  | "report"
   | "reports"
   | "profile"
   | "bills"

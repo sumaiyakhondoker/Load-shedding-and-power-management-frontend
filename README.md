@@ -10,7 +10,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-Set `NEXT_PUBLIC_API_URL` to the backend origin. Browser requests use `/api/v1/*` on the frontend origin; the Next.js rewrite forwards them to the backend. This lets the backend's `Secure`, `HttpOnly`, `SameSite=Lax` refresh cookie remain on the frontend origin with its `/api/v1/auth/refresh-token` path. The access token stays in memory. Do not put refresh tokens in browser storage.
+Set `NEXT_PUBLIC_API_URL` to the backend origin. Browser requests use `/api/v1/*` on the frontend origin; the Next.js rewrite forwards them to the backend. This lets the backend's `Secure`, `HttpOnly` refresh cookie remain on the frontend origin with its `/api/v1/auth/refresh-token` path. The access token is saved in tab scoped session storage so page reloads can restore the session; it is cleared on logout or session expiry. The refresh token stays in the HttpOnly cookie and must not be put in browser storage.
 
 On Vercel, set `NEXT_PUBLIC_API_URL` for the frontend project and rebuild after changing it. The backend remains responsible for validating access tokens and authorizing every API request. The frontend's route guards are for navigation and presentation.
 

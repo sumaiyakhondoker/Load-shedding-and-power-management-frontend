@@ -77,7 +77,7 @@ export function WorkspaceSidebar({
             width={30}
             height={30}
           />
-          gridline
+          Gridline
         </Link>
         <button
           type="button"

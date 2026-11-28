@@ -38,6 +38,7 @@ export default function NewReportClient() {
     onSuccess: (report) => {
       void queryClient.invalidateQueries();
       toast.success("Outage report submitted");
+      form.reset();
       router.push(`/dashboard/reports/${report.id}`);
     },
     onError: (error) => toast.error(error.message),
@@ -48,7 +49,7 @@ export default function NewReportClient() {
 
   return (
     <div className="min-h-screen bg-[#f4f7f5] text-[#17303b] lg:flex">
-      <DashboardSidebar />
+      <DashboardSidebar activeItem="report" />
       <div className="min-w-0 flex-1">
         <DashboardHeader
           title="Report an unexpected outage"

@@ -70,6 +70,8 @@ export default function ScheduleWizard() {
     onSuccess: () => {
       void queryClient.invalidateQueries();
       toast.success("Draft schedule created");
+      form.reset();
+      setStep(1);
       router.push("/admin/schedules");
     },
     onError: (error) =>

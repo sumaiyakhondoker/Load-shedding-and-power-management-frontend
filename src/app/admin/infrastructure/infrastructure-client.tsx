@@ -204,6 +204,7 @@ function InfrastructureContent() {
       toast.success(
         editing === "new" ? "Resource created" : "Resource updated",
       );
+      form.reset();
       setEditing(null);
       void queryClient.invalidateQueries();
     },
@@ -259,13 +260,14 @@ function InfrastructureContent() {
             </button>
           ))}
         </div>
-        <div className="mt-5 flex flex-wrap gap-3">
+        <div className="mt-5 flex flex-wrap items-center gap-3">
           <form
+            id="resource-search-form"
             onSubmit={(event) => {
               event.preventDefault();
               navigate({ search: searchDraft.trim(), page: null });
             }}
-            className="flex gap-2"
+            className="flex items-center gap-2"
           >
             <input
               type="search"
@@ -273,10 +275,9 @@ function InfrastructureContent() {
               aria-label="Search resources"
               value={searchDraft}
               onChange={(event) => setSearchDraft(event.target.value)}
-              className="h-10 rounded-xl border border-[#dde8e4] bg-white px-3"
+              className="h-11 rounded-xl border border-[#dde8e4] bg-white px-4"
               placeholder="Search name or code"
             />
-            <Button type="submit">Search</Button>
           </form>
           {config.parent && (
             <select
@@ -285,7 +286,7 @@ function InfrastructureContent() {
               onChange={(event) =>
                 navigate({ parentId: event.target.value, page: null })
               }
-              className="rounded-xl border border-[#dde8e4] bg-white px-3"
+              className="h-11 rounded-xl border border-[#dde8e4] bg-white px-4"
             >
               <option value="">All {config.parent.label.toLowerCase()}s</option>
               {optionsQuery.data?.map((row) => (
@@ -295,6 +296,13 @@ function InfrastructureContent() {
               ))}
             </select>
           )}
+          <Button
+            type="submit"
+            form="resource-search-form"
+            className="h-11 rounded-xl px-4"
+          >
+            Search
+          </Button>
         </div>
         <section
           className="mt-5 rounded-[14px] bg-white p-5"
@@ -448,7 +456,10 @@ function InfrastructureContent() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setEditing(null)}
+                  onClick={() => {
+                    form.reset();
+                    setEditing(null);
+                  }}
                 >
                   Cancel
                 </Button>

@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   BillingError,
@@ -32,17 +32,15 @@ function CustomerPicker({
   customer: Customer | null;
   onSelect: (customer: Customer | null) => void;
 }) {
-  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const customers = useQuery({
-    queryKey: ["admin", "billing-customers", search, page],
+    queryKey: ["admin", "billing-customers", page],
     queryFn: ({ signal }) => {
       const params = new URLSearchParams({
         role: "CUSTOMER",
         page: String(page),
         limit: "20",
       });
-      if (search) params.set("search", search);
       return apiGet<{ users: Customer[]; meta: PaginationMeta }>(
         `/api/v1/admin/users?${params}`,
         { signal },
@@ -58,18 +56,6 @@ function CustomerPicker({
   return (
     <div className="sm:col-span-2">
       <label className="block text-sm font-medium">
-        Find a customer by name or email
-        <input
-          type="search"
-          maxLength={100}
-          className={fieldClass}
-          onChange={(event) => {
-            setSearch(event.target.value.trim());
-            setPage(1);
-          }}
-        />
-      </label>
-      <label className="mt-3 block text-sm font-medium">
         Customer
         <select
           required
@@ -119,6 +105,7 @@ export function BillForm({
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const formRef = useRef<HTMLFormElement>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [previous, setPrevious] = useState(bill?.previousMeterReading ?? "");
   const [current, setCurrent] = useState(bill?.currentMeterReading ?? "");
@@ -140,6 +127,22 @@ export function BillForm({
     bill?.issueDate.slice(0, 10) ?? "",
   );
   const preview = calculateBill(previous, current, rate, charges || "0");
+
+  function clearForm() {
+    formRef.current?.reset();
+    setCustomer(null);
+    setPrevious("");
+    setCurrent("");
+    setTariffId("");
+    setCharges("0");
+    setIssueDate("");
+  }
+
+  function closeForm() {
+    clearForm();
+    if (onDone) onDone();
+    else router.push("/admin/bills");
+  }
 
   const save = useMutation({
     mutationFn: (data: FormData) => {
@@ -163,6 +166,7 @@ export function BillForm({
     onSuccess: (saved) => {
       void queryClient.invalidateQueries({ queryKey: ["bills"] });
       toast.success(bill ? "Bill updated" : "Electricity bill generated");
+      clearForm();
       if (bill) onDone?.();
       else router.push(`/admin/bills/${saved.id}`);
     },
@@ -192,6 +196,7 @@ export function BillForm({
   ];
   return (
     <form
+      ref={formRef}
       className="max-w-3xl rounded-[14px] bg-white p-5 sm:p-7"
       onSubmit={(event) => {
         event.preventDefault();
@@ -357,16 +362,15 @@ export function BillForm({
         >
           {save.isPending ? "Saving…" : bill ? "Save changes" : "Generate Bill"}
         </Button>
-        {onDone && (
-          <Button
-            variant="outline"
-            size="lg"
-            onClick={onDone}
-            disabled={save.isPending}
-          >
-            Cancel editing
-          </Button>
-        )}
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          onClick={closeForm}
+          disabled={save.isPending}
+        >
+          Cancel
+        </Button>
       </div>
     </form>
   );

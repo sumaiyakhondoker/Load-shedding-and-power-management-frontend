@@ -113,6 +113,7 @@ function SchedulesContent() {
       }),
     onSuccess: () => {
       toast.success("Draft schedule updated");
+      editForm.reset();
       setEditing(null);
       void queryClient.invalidateQueries();
     },
@@ -360,7 +361,10 @@ function SchedulesContent() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setEditing(null)}
+                  onClick={() => {
+                    editForm.reset();
+                    setEditing(null);
+                  }}
                 >
                   Cancel
                 </Button>
