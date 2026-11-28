@@ -148,7 +148,9 @@ export function WorkspaceSidebar({
           </ul>
         </nav>
         <div className="mt-6 border-t border-[#31515a] px-3 pt-4">
-          <p className="truncate text-sm font-semibold">{user?.name}</p>
+          {workspace === "technician" && (
+            <p className="truncate text-sm font-semibold">{user?.name}</p>
+          )}
           <p className="truncate text-xs text-[#98bcbb]">{user?.email}</p>
           {workspace === "admin" && (
             <Link
