@@ -20,6 +20,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useSession } from "@/components/auth/session-provider";
+import { useNavigationStore } from "@/lib/navigation-store";
 
 const adminNavigation = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard },
@@ -59,13 +60,18 @@ export function WorkspaceSidebar({
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useSession();
-  const [open, setOpen] = useState(false);
+  const open = useNavigationStore((state) => state.mobileNavigationOpen);
+  const toggleMenu = useNavigationStore(
+    (state) => state.toggleMobileNavigation,
+  );
+  const closeMenu = useNavigationStore((state) => state.closeMobileNavigation);
   const [loggingOut, setLoggingOut] = useState(false);
   const navigation =
     workspace === "admin" ? adminNavigation : technicianNavigation;
 
   async function handleLogout() {
     if (loggingOut) return;
+    closeMenu();
     setLoggingOut(true);
     try {
       await logout();
@@ -85,7 +91,7 @@ export function WorkspaceSidebar({
       <div className="flex min-h-[78px] items-center justify-between px-5 lg:pt-5">
         <Link
           href={workspace === "admin" ? "/admin" : "/technician"}
-          onClick={() => setOpen(false)}
+          onClick={closeMenu}
           className="flex items-center gap-2.5 text-[23px] font-bold"
         >
           <Image
@@ -101,7 +107,7 @@ export function WorkspaceSidebar({
           aria-label={open ? "Close navigation" : "Open navigation"}
           aria-expanded={open}
           aria-controls={`${workspace}-navigation`}
-          onClick={() => setOpen((value) => !value)}
+          onClick={toggleMenu}
           className="rounded-lg p-2 text-[#c5d6d5] hover:bg-[#1e4650] lg:hidden"
         >
           {open ? (
@@ -129,7 +135,7 @@ export function WorkspaceSidebar({
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    onClick={() => setOpen(false)}
+                    onClick={closeMenu}
                     aria-current={active ? "page" : undefined}
                     className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#98bcbb] ${active ? "bg-[#1e4650] font-semibold text-white" : "text-[#c5d6d5] hover:bg-[#1e4650]"}`}
                   >
@@ -147,7 +153,7 @@ export function WorkspaceSidebar({
           {workspace === "admin" && (
             <Link
               href="/admin/profile"
-              onClick={() => setOpen(false)}
+              onClick={closeMenu}
               className="mt-3 block text-sm font-semibold text-[#c5d6d5] hover:underline"
             >
               My profile

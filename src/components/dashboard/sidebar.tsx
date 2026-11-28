@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useNavigationStore } from "@/lib/navigation-store";
 import type { DashboardSidebarProps } from "@/lib/types";
 
 const navigation = [
@@ -64,7 +64,11 @@ const navigation = [
 export function DashboardSidebar({
   activeItem = "overview",
 }: DashboardSidebarProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
+  const menuOpen = useNavigationStore((state) => state.mobileNavigationOpen);
+  const toggleMenu = useNavigationStore(
+    (state) => state.toggleMobileNavigation,
+  );
+  const closeMenu = useNavigationStore((state) => state.closeMobileNavigation);
 
   return (
     <aside className="shrink-0 bg-[#112b32] text-white lg:flex lg:min-h-screen lg:w-[236px] lg:flex-col">
@@ -86,7 +90,7 @@ export function DashboardSidebar({
           aria-expanded={menuOpen}
           aria-controls="dashboard-navigation"
           aria-label={menuOpen ? "Close navigation" : "Open navigation"}
-          onClick={() => setMenuOpen((open) => !open)}
+          onClick={toggleMenu}
           className="rounded-md p-2 text-[#c5d6d5] transition-colors hover:bg-[#1e4650] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#98bcbb] lg:hidden"
         >
           {menuOpen ? (
@@ -123,7 +127,7 @@ export function DashboardSidebar({
                     <Link
                       href={item.href}
                       aria-current={isActive ? "page" : undefined}
-                      onClick={() => setMenuOpen(false)}
+                      onClick={closeMenu}
                       className={className}
                     >
                       <item.icon
