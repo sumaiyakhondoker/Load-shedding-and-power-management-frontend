@@ -39,17 +39,24 @@ function PaymentReturnContent({ cancelled }: { cancelled: boolean }) {
   }, []);
   const currentReference = reference?.userId === user?.id ? reference : null;
   const paymentId = currentReference?.paymentId;
+  const lookupBySession = !cancelled && !!sessionId;
   const matchesReturn =
-    !!currentReference &&
-    (cancelled || currentReference.sessionId === sessionId);
+    lookupBySession ||
+    (!!currentReference &&
+      (cancelled || currentReference.sessionId === sessionId));
 
   const paymentQuery = useQuery({
-    queryKey: ["payments", "checkout", user?.id, paymentId],
+    queryKey: ["payments", "checkout", user?.id, sessionId, paymentId],
     queryFn: ({ signal }) =>
-      apiGet<Payment>(`/api/v1/payments/${paymentId}`, {
-        signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-      }),
-    enabled: matchesReturn,
+      apiGet<Payment>(
+        lookupBySession
+          ? `/api/v1/payments/checkout-session/${encodeURIComponent(sessionId)}`
+          : `/api/v1/payments/${paymentId}`,
+        {
+          signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+        },
+      ),
+    enabled: !!user && matchesReturn,
     refetchInterval: (query) =>
       query.state.data?.status === "PENDING" && query.state.status !== "error"
         ? 4000
@@ -57,13 +64,23 @@ function PaymentReturnContent({ cancelled }: { cancelled: boolean }) {
   });
   const payment = paymentQuery.data;
   const verified =
-    !!currentReference &&
-    payment?.billId === currentReference.billId &&
-    payment.gatewayTransactionId === currentReference.sessionId;
+    !!user &&
+    payment?.userId === user.id &&
+    (lookupBySession
+      ? payment.gatewayTransactionId === sessionId
+      : !!currentReference &&
+        payment.billId === currentReference.billId &&
+        payment.gatewayTransactionId === currentReference.sessionId);
   const status = verified ? payment?.status : undefined;
 
   useEffect(() => {
-    if (cancelled || status !== "PENDING" || !currentReference) return;
+    if (
+      cancelled ||
+      status !== "PENDING" ||
+      !currentReference ||
+      payment?.id !== currentReference.paymentId
+    )
+      return;
     if (reconciliationAttempted.current === currentReference.paymentId) return;
 
     const attempt = getCheckoutAttempt(
@@ -95,11 +112,11 @@ function PaymentReturnContent({ cancelled }: { cancelled: boolean }) {
         setVerificationComplete(true);
       }
     })();
-  }, [cancelled, currentReference, paymentQuery, status]);
+  }, [cancelled, currentReference, payment?.id, paymentQuery, status]);
 
   useEffect(() => {
-    if (!currentReference || !status) return;
-    if (status !== "PENDING") {
+    if (!status) return;
+    if (currentReference && status !== "PENDING") {
       clearCheckoutAttempt(
         currentReference.userId,
         currentReference.billId,
@@ -113,7 +130,10 @@ function PaymentReturnContent({ cancelled }: { cancelled: boolean }) {
   const loading =
     reference === undefined ||
     (matchesReturn && paymentQuery.isPending) ||
-    (!cancelled && status === "PENDING" && !verificationComplete);
+    (!cancelled &&
+      !!currentReference &&
+      status === "PENDING" &&
+      !verificationComplete);
   let title = cancelled ? "Checkout ended" : "Payment status unavailable";
   let description = cancelled
     ? "You left Stripe Checkout. Open payment history to see your latest transactions."
