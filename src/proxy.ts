@@ -12,9 +12,6 @@ export function proxy(request: NextRequest) {
   const requiredRole = getRouteRole(request.nextUrl.pathname);
   if (!requiredRole) return NextResponse.next();
 
-  // The browser's access token and the refresh cookie are unavailable on page
-  // requests. This short-lived hint only speeds up redirects; RoleGuard and the
-  // backend still verify the real session and permissions.
   const hint = request.cookies.get(proxySessionCookie)?.value;
   if (hint === "signed-out") {
     const login = new URL("/login", request.url);
