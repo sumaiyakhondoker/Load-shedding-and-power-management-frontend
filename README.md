@@ -53,6 +53,26 @@ The application brings power distribution operations and customer services into 
 - Resolve reports with a resolution note.
 - View load shedding schedules and manage profile information.
 
+
+## Screenshots
+
+### Homepage
+![Homepage](./screenshots/homepage.PNG)
+
+### Admin Dashboard
+![Admin Dashboard](./screenshots/admin-dashboard.png)
+
+### Load Shedding Schedule Management
+![Schedule Management](./screenshots/schedule.png)
+
+### Customer Electricity Billing
+![Customer Billing](./screenshots/billing.png)
+
+### Technician Dashboard
+![Technician Dashboard](./screenshots/technician-dashboard.png)
+
+
+
 ## Main workflows
 
 ### Electricity distribution
